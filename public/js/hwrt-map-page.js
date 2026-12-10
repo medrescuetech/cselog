@@ -177,7 +177,8 @@
           }
           mk._en = en;
           mk.bindTooltip(`${en.type_display || en.type} · ${en.location} · ${fmtElapsed(en.elapsed_s)}`, { direction: 'top', offset: [0, -Math.round(pinSize * 1.4)] });
-          mk.bindPopup(popup(en));
+          // Don't replace an open popup: it would wipe a close note being typed.
+          if (!mk.isPopupOpen()) mk.bindPopup(popup(en));
         }
         for (const [id, mk] of markers) {
           if (!seen.has(id)) {
