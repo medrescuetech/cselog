@@ -140,7 +140,7 @@ class ImportSitemap extends Command
             return [$nAreas, $nLm];
         });
 
-        [$nSectors, $nMarkers] = $this->importOverlays($dir);
+        [$nSectors, $nMarkers] = DB::transaction(fn () => $this->importOverlays($dir));
 
         $this->info("areas: {$nAreas}, landmarks: {$nLm}, sectors: {$nSectors}, markers: {$nMarkers}");
 
@@ -157,14 +157,15 @@ class ImportSitemap extends Command
             if (! $fc) {
                 continue;
             }
+            $overlays = [];
             foreach ($fc['features'] as $i => $f) {
                 $name = mb_substr($this->nameFor($f['properties'] ?? []) ?: 'Sector '.($i + 1), 0, 120);
-                $this->saveOverlay(MapSector::class, "{$file}#{$name}", ['name' => $name],
+                $overlays[] = ["{$file}#{$name}", ['name' => $name],
                     ['colour' => $colour, 'fill_opacity' => $opacity, 'geometry' => $f['geometry'],
                         'notes' => $fc['source'] ?? $file, 'sort_order' => $i, 'active' => true],
-                );
-                $nSectors++;
+                ];
             }
+            $nSectors += $this->saveOverlays(MapSector::class, $overlays);
         }
 
         foreach (self::MARKER_FILES as $file) {
@@ -172,6 +173,7 @@ class ImportSitemap extends Command
             if (! $fc) {
                 continue;
             }
+            $overlays = [];
             foreach ($fc['features'] as $i => $f) {
                 $p = $f['properties'] ?? [];
                 [$e, $n] = $f['geometry']['coordinates'] ?? [null, null];
@@ -180,7 +182,7 @@ class ImportSitemap extends Command
                 }
                 $name = mb_substr($this->nameFor($p) ?: 'Marker '.($i + 1), 0, 120);
                 $category = (string) ($p['category'] ?? 'marker');
-                $this->saveOverlay(Landmark::class, "{$file}#{$category}/{$name}",
+                $overlays[] = ["{$file}#{$category}/{$name}",
                     ['category' => $category, 'name' => $name],
                     [
                         'marker_type' => (string) ($p['marker_type'] ?? 'landmark'),
@@ -192,51 +194,90 @@ class ImportSitemap extends Command
                         'source' => $fc['source'] ?? $file,
                         'active' => true,
                     ],
-                );
-                $nMarkers++;
+                ];
             }
+            $nMarkers += $this->saveOverlays(Landmark::class, $overlays);
         }
 
         return [$nSectors, $nMarkers];
     }
 
-    /**
-     * Create or (with --reset-overlays) restore one package overlay, matched on its stable
-     * import key so an admin rename is not mistaken for a missing feature.
-     *
-     * 1. A row with this import key: leave it alone, or overwrite it on --reset-overlays.
-     * 2. Otherwise a row with the same identity ($match) and no key yet, imported before keys
-     *    existed: adopt it by giving it the key, and leave its admin-edited values alone.
-     * 3. Otherwise create it, unless another row already uses that identity (for example an
-     *    admin renamed a different sector to this name): then skip it with a warning.
-     */
-    private function saveOverlay(string $model, string $key, array $match, array $values): void
+    /** Resolve all known names first so a later package entry cannot be mistaken for a rename. */
+    private function saveOverlays(string $model, array $overlays): int
     {
-        $key = mb_substr($key, 0, 191);
-        $row = $model::where('import_key', $key)->first();
+        $pending = [];
+        $saved = 0;
+        $reset = $this->option('reset-overlays');
 
-        if ($row) {
-            if ($this->option('reset-overlays')) {
-                $row->update($match + $values);
+        foreach ($overlays as [$key, $match, $values]) {
+            $key = mb_substr($key, 0, 191);
+            $row = $model::where('import_key', $key)->lockForUpdate()->first();
+            if ($row && ! $reset) {
+                $saved++;
+                continue;
             }
 
-            return;
+            $named = $model::where($match)->lockForUpdate()->first();
+            if ($named && ! $named->is($row) && ($row || $named->import_key !== null)) {
+                $this->warn("skipped {$key}: an overlay with that name already exists");
+                continue;
+            }
+
+            $row ??= $named;
+            if ($row) {
+                $row->update(['import_key' => $key] + ($reset ? $match + $values : []));
+                $saved++;
+            } else {
+                $pending[$key] = [$match, $values];
+            }
         }
 
-        $existing = $model::where($match)->first();
-        if ($existing && $existing->import_key === null) {
-            $existing->update(['import_key' => $key] + ($this->option('reset-overlays') ? $values : []));
-
-            return;
+        // Older imports recorded the package source in sector notes or landmark source.
+        // Only adopt an exact spatial match that is unique in both directions.
+        $sourceColumn = $model === MapSector::class ? 'notes' : 'source';
+        if (! $pending) {
+            return $saved;
         }
 
-        if ($existing) {
-            $this->warn("skipped {$key}: an overlay with that name already exists (".$existing->import_key.')');
-
-            return;
+        // Each batch comes from one GeoJSON collection.
+        $source = reset($pending)[1][$sourceColumn];
+        $legacy = $model::whereNull('import_key')->where($sourceColumn, $source)
+            ->lockForUpdate()->get();
+        $positions = [];
+        foreach ($pending as $key => [$match, $values]) {
+            $positions[$this->overlayPosition($match + $values)][] = $key;
         }
 
-        $model::create(['import_key' => $key] + $match + $values);
+        foreach ($positions as $position => $keys) {
+            $candidates = $legacy->filter(fn ($row) => $this->overlayPosition($row->toArray()) === $position);
+            if (count($keys) !== 1 || $candidates->count() !== 1) {
+                continue;
+            }
+
+            $key = $keys[0];
+            [$match, $values] = $pending[$key];
+            $row = $candidates->first();
+            $row->update(['import_key' => $key] + ($reset ? $match + $values : []));
+            $legacy = $legacy->except([$row->getKey()]);
+            unset($pending[$key]);
+            $saved++;
+        }
+
+        foreach ($pending as $key => [$match, $values]) {
+            if ($legacy->isNotEmpty()) {
+                $this->warn("skipped {$key}: review unlinked overlays from this source (IDs ".implode(', ', $legacy->modelKeys()).')');
+                continue;
+            }
+            $model::create(['import_key' => $key] + $match + $values);
+            $saved++;
+        }
+
+        return $saved;
+    }
+
+    private function overlayPosition(array $data): string
+    {
+        return json_encode($data['geometry'] ?? [$data['category'], $data['easting'], $data['northing']], JSON_THROW_ON_ERROR);
     }
 
     private function readCollection(string $path): ?array

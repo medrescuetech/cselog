@@ -539,6 +539,40 @@ class HwrtV2Test extends TestCase
         $this->assertSame(1, MapSector::count());
     }
 
+    public function test_import_links_legacy_renames_before_creating_new_rows(): void
+    {
+        $path = $this->writeOverlayPackage();
+        $sector = MapSector::create(['name' => 'North', 'notes' => 'test', 'colour' => '#ff0000',
+            'fill_opacity' => 0, 'geometry' => $this->overlaySquare(7718800)]);
+        $marker = Landmark::create(['name' => 'Entry', 'category' => 'marker', 'source' => 'test',
+            'easting' => 476050, 'northing' => 7718850, 'active' => false]);
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $this->assertSame('ga-areas.geojson#GA1', $sector->fresh()->import_key);
+        $this->assertSame('site-c-markers.geojson#marker/Gate 1', $marker->fresh()->import_key);
+        $this->assertSame('#ff0000', $sector->fresh()->colour);
+        $this->assertFalse((bool) $marker->fresh()->active);
+        $this->assertSame(1, MapSector::count());
+        $this->assertSame(1, Landmark::where('category', 'marker')->count());
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path, '--reset-overlays' => true]));
+        $this->assertSame('GA1', $sector->fresh()->name);
+        $this->assertSame('Gate 1', $marker->fresh()->name);
+    }
+
+    public function test_import_defers_ambiguous_legacy_matches(): void
+    {
+        // Both package sectors share the same geometry.
+        $path = $this->writeOverlayPackage(['ga1', 'ga2']);
+        $sector = MapSector::create(['name' => 'North', 'notes' => 'test', 'colour' => '#ff0000',
+            'fill_opacity' => 0, 'geometry' => $this->overlaySquare(7718800)]);
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $this->assertStringContainsString('review unlinked overlays', Artisan::output());
+        $this->assertNull($sector->fresh()->import_key);
+        $this->assertSame(1, MapSector::count());
+    }
+
     public function test_sitemap_import_skips_a_new_feature_whose_name_is_taken(): void
     {
         $path = $this->writeOverlayPackage(['ga1']);
