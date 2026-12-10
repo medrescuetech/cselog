@@ -7,7 +7,7 @@
 @endpush
 
 @section('content')
-<div class="space-y-5" x-data="landmarkSettings()" x-init="init()" @sector-colour.window="sectorColour = $event.detail; redrawSector()">
+<div class="space-y-5" x-data="landmarkSettings()" @sector-colour.window="sectorColour = $event.detail; redrawSector()">
   <div class="flex items-start gap-3">
     <div>
       <h1 class="text-2xl font-bold">Settings · Map overlays</h1>
