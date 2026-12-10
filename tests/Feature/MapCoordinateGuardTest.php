@@ -57,17 +57,22 @@ class MapCoordinateGuardTest extends TestCase
         $this->assertStringContainsString('const fromLL = ll => ({ e: ll.lng, n: ll.lat });', $viewer);
     }
 
-    public function test_every_map_page_loads_hwrt_geo_before_hwrt_map(): void
+    public function test_every_map_page_loads_the_map_modules_in_order(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
 
+        // Each module needs the ones before it (hwrt-map.js names its dependencies).
+        $order = ['hwrt-geo', 'hwrt-map-util', 'hwrt-map-vectors', 'hwrt-map-markers', 'hwrt-map'];
+
         foreach (['/map', '/log', route('settings.landmarks.index'), route('settings.locations.create')] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
-            $geo = strpos($html, 'js/hwrt-geo.js');
-            $map = strpos($html, 'js/hwrt-map.js');
-            $this->assertNotFalse($geo, "{$url} does not load hwrt-geo.js");
-            $this->assertNotFalse($map, "{$url} does not load hwrt-map.js");
-            $this->assertLessThan($map, $geo, "{$url} loads hwrt-map.js before hwrt-geo.js");
+            $previous = -1;
+            foreach ($order as $script) {
+                $at = strpos($html, "js/{$script}.js");
+                $this->assertNotFalse($at, "{$url} does not load {$script}.js");
+                $this->assertGreaterThan($previous, $at, "{$url} loads {$script}.js out of order");
+                $previous = $at;
+            }
         }
     }
 }
