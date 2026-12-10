@@ -13,10 +13,16 @@ use Illuminate\Support\Facades\DB;
  * Loads the boundary GeoJSON from the standalone sitemap package into `areas`, and the named
  * infrastructure polygons additionally as `landmarks` (centroids). Idempotent: keyed on
  * (kind, name) / (category, name).
+ *
+ * GA sectors and site markers are admin-editable (Settings → Map overlays), so the database
+ * owns them once imported: existing rows are left untouched and only new names are added.
+ * Pass --reset-overlays to overwrite them from the package files.
  */
 class ImportSitemap extends Command
 {
-    protected $signature = 'sitemap:import {--path= : sitemap directory (default config hwrt.sitemap_path)}';
+    protected $signature = 'sitemap:import
+        {--path= : sitemap directory (default config hwrt.sitemap_path)}
+        {--reset-overlays : overwrite existing GA sectors and site markers from the package files}';
 
     protected $description = 'Import areas and landmarks from sitemap/features/*.geojson';
 
@@ -143,6 +149,9 @@ class ImportSitemap extends Command
     private function importOverlays(string $dir): array
     {
         $nSectors = $nMarkers = 0;
+        $save = fn (string $model, array $keys, array $values) => $this->option('reset-overlays')
+            ? $model::updateOrCreate($keys, $values)
+            : $model::firstOrCreate($keys, $values);
 
         foreach (self::SECTOR_FILES as $file => [$colour, $opacity]) {
             $fc = $this->readCollection("{$dir}/{$file}");
@@ -151,7 +160,7 @@ class ImportSitemap extends Command
             }
             foreach ($fc['features'] as $i => $f) {
                 $name = mb_substr($this->nameFor($f['properties'] ?? []) ?: 'Sector '.($i + 1), 0, 120);
-                MapSector::updateOrCreate(
+                $save(MapSector::class,
                     ['name' => $name],
                     ['colour' => $colour, 'fill_opacity' => $opacity, 'geometry' => $f['geometry'],
                         'notes' => $fc['source'] ?? $file, 'sort_order' => $i, 'active' => true],
@@ -172,7 +181,7 @@ class ImportSitemap extends Command
                     continue;
                 }
                 $name = mb_substr($this->nameFor($p) ?: 'Marker '.($i + 1), 0, 120);
-                Landmark::updateOrCreate(
+                $save(Landmark::class,
                     ['category' => (string) ($p['category'] ?? 'marker'), 'name' => $name],
                     [
                         'marker_type' => (string) ($p['marker_type'] ?? 'landmark'),

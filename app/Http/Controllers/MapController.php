@@ -60,7 +60,7 @@ class MapController extends Controller
         $lm = Landmark::create([
             ...$data,
             'category' => 'poi',
-            'colour' => Landmark::POI_TYPES[$data['marker_type']][1],
+            'colour' => Landmark::POI_TYPES[$data['marker_type']]['colour'],
             'label_visible' => false,
             'rotation_deg' => 0,
             'source' => 'user',
