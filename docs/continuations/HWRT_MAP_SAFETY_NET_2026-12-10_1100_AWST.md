@@ -1,6 +1,6 @@
 # HWRT map safety net: handover
 
-**Snapshot:** 2026-12-10 11:00 AWST (Perth)
+**Snapshot:** 2026-12-10 11:00 AWST (Perth), updated 11:55 AWST
 **Author:** Devin, for Kevin (agillam69)
 **Follows:** `HWRT_MAP_STATUS_2026-11-22_1339_AWST.md`
 
@@ -15,7 +15,8 @@
 | Live line | `hwrt-v2-install` at `e5cbf5b` | No changes pushed to it directly in this session. |
 | Work branch | `devin/1796870403-map-safety-net` | Two commits on top of `e5cbf5b`: `5c5629a` (map safety net) and `3c58769` (fix to the update-helper test). |
 | PR | [#14](https://github.com/medrescuetech/cselog/pull/14) → `hwrt-v2-install` | Open, not merged. CI green: `map-browser`, `database-portability` (MySQL 8.4 and MariaDB 11.4). Devin Review found no issues. |
-| Server | Not touched | This session did no deploys. |
+| PR | [#15](https://github.com/medrescuetech/cselog/pull/15) → #14's branch (`devin/1796874000-map-data-source`) | Open, not merged. GitHub stack #16, so merge #14 first. Covers steps C and D and two UI bug fixes (section 4.2). |
+| Server | Not touched | No server access in this session. Backup and deploy are waiting on credentials or on Kevin running the commands (section 4.1). |
 
 ### Why this work was needed
 
@@ -67,19 +68,28 @@ Gotchas:
 
 ## 4. Next steps
 
-### 4.1 Merge and deploy PR #14
+### 4.1 Back up live, then deploy the stack (#14 → #15)
 
-1. Review and merge [#14](https://github.com/medrescuetech/cselog/pull/14) into `hwrt-v2-install`.
-2. Deploy as usual with `./scripts/update-hwrt.sh` on `hwrt-v2-install`. There are no schema or data changes for servers that already ran `…000003`.
-3. Hard-refresh `/map` (Ctrl+F5). Check that GA borders, road labels and markers still line up with the imagery. Nothing should move: the live app already used the correct conversion.
-4. Optional: the server's runtime `storage/app/hwrt-sitemap/current/viewer.html` is still the mirrored copy, because the runtime package was seeded only once. Copy the repo `sitemap/viewer.html` over it if the standalone viewer is used.
+`scripts/update-hwrt.sh` already backs up before changing anything: it puts the site in maintenance mode, then copies the database dump, `.env`, the full runtime map package (`storage/app/hwrt-sitemap`), uploads and the previous release ref to `$BACKUP`. It then copies that backup to `HWRT_OFFSITE_BACKUP_DIR` and checks the copy with `diff -qr` before touching Git.
 
-### 4.2 Remaining steps from the review (not started)
+1. Merge #14, then #15, into `hwrt-v2-install`.
+2. On the server (`~/hwrt-v2`), first run `git status --short`; the worktree must be clean. Then take an extra full snapshot of the app as it is now:
+   `(umask 077 && tar -czf ~/hwrt-live-$(date +%Y%m%d-%H%M).tar.gz --exclude=vendor --exclude=node_modules -C ~ hwrt-v2)`. The archive holds `.env`, so keep it private (mode 600) and delete it once the off-host copy is verified.
+3. `HWRT_OFFSITE_BACKUP_DIR=<off-host dir> ./scripts/update-hwrt.sh`, run on `hwrt-v2-install`.
+4. Hard-refresh `/map` (Ctrl+F5) and check that GA borders, road labels and markers are unchanged. Nothing should move:
+   - the live app already used the correct conversion;
+   - with #15, `sitemap:import` no longer overwrites existing GA sectors or markers.
+5. Optional: the server's runtime `storage/app/hwrt-sitemap/current/viewer.html` is still the mirrored copy. Copy the repo `sitemap/viewer.html` over it if the standalone viewer is used.
 
-| Step | What | Effort |
-|---|---|---|
-| C. One source for map data | Hand-edited files (GA areas, named roads, markers) sync from the repo on every deploy, and ArcGIS-refreshed files stay on the server. `sitemap:import` stops overwriting admin-edited GA geometry and colour by name, and geometry stays out of migrations. | 1–2 days |
-| D. Modularise | Split `hwrt-map.js` by layer type. Move the inline map logic out of the Blade views (`map/index`, `settings/landmarks`, `entries/create`). Serve `Landmark::POI_TYPES` to the JS instead of duplicating the list. Stop choosing the default raster by the `site-cf` prefix. | 1–2 days |
+### 4.2 Steps C and D (PR #15)
+
+| Step | Status |
+|---|---|
+| C. One source for map data | **Done (scoped):** after first import, GA sectors and site markers belong to the database. `sitemap:import` only adds new names, and `--reset-overlays` deliberately resets them. ArcGIS-refreshed areas and roads import as before. The repo-to-runtime file sync was **not** done, because it would change the live map. Ownership is documented in `docs/04-map-and-georeferencing.md`. |
+| D. Modularise | **Partly done:** `Landmark::POI_TYPES` is the single POI list (sent to the JS as `window.HwrtPoiTypes`), and the `/map` page script moved to `public/js/hwrt-map-page.js`. **Not done:** splitting `hwrt-map.js` by layer type, and moving inline JS out of `settings/landmarks` and `entries/create`. The default raster is still chosen by the `site-cf` prefix; a manifest flag was tried and dropped after review found that map refresh would erase it. |
+| Bug fixes | Both bugs already existed on `hwrt-v2-install`. (1) The 15 s `/map` refresh rebound open popups and wiped a close note being typed. (2) `x-init="init()"` on top of Alpine v3's automatic `init()` ran every init twice, so the board polled `/api/open` twice per interval and Map overlays warned "Map container is already initialized". |
+
+End-to-end UI testing of #14 + #15 at `23e0439` passed all 8 checks (map alignment, map controls, POI types, log pin, overlays, location map, import ownership, standalone viewer). The results are posted on #15.
 
 ---
 
@@ -95,8 +105,9 @@ Gotchas:
 
 ## 6. Open items for the user
 
-- [ ] Review and merge PR #14.
+- [ ] Review and merge PR #14, then #15.
+- [ ] Server access (SSH host, user, key or password, and an off-host backup dir), or run section 4.1 yourself.
 - [ ] Give contact details (phone, email, URL) for the brochure call-to-action.
 - [ ] Decide whether to commit the brochure source to the repo so it can be regenerated.
-- [ ] Approve starting steps C and D.
+- [ ] Decide whether to do the rest of step D (split `hwrt-map.js`; move the Settings overlay and log-form JS out of Blade).
 - [ ] Still open from 2026-11-22: confirm the server restore worked; explain "points with no end date"; approve discarding the uncommitted patch in the continuation worktree.

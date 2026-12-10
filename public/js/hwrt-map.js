@@ -7,20 +7,9 @@ window.HwrtMap = (function () {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const title = value => String(value || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
 
-  /* Point-of-interest mini-dots, keyed on landmark marker_type (kept in sync with
-   * App\Models\Landmark::POI_TYPES). */
-  const POI_TYPES = {
-    'ert_pickup': { label: 'ERT pickup point', bg: '#2563eb', glyph: 'ERT', small: true },
-    'aed': { label: 'AED', bg: '#dc2626', glyph: '✚' },
-    'first_aid': { label: 'First aid kit', bg: '#16a34a', glyph: '✚' },
-    'lv_rescue': { label: 'LV rescue kit', bg: '#eab308', glyph: 'LV', small: true },
-    'muster_point': { label: 'Muster point', bg: '#22c55e', glyph: 'M' },
-    'obstruction': { label: 'Obstruction', bg: '#f97316', glyph: '!' },
-    'hydration': { label: 'Hydration station', bg: '#0284c7', glyph: 'H' },
-    'gas_detector': { label: 'Gas detector', bg: '#14b8a6', glyph: 'G' },
-    'works': { label: 'Works', bg: '#a855f7', glyph: 'W' },
-    'risk': { label: 'Risk / hazard', bg: '#ef4444', glyph: '!' },
-  };
+  /* Point-of-interest mini-dots, keyed on landmark marker_type. Defined once in
+   * App\Models\Landmark::POI_TYPES and passed in by partials/map-assets. */
+  const POI_TYPES = window.HwrtPoiTypes || {};
 
   function ensureStyles() {
     if (document.getElementById('hwrt-map-styles')) return;
@@ -337,7 +326,7 @@ window.HwrtMap = (function () {
       const poiType = POI_TYPES[typeKey];
       let marker;
       if (poiType) {
-        const bg = /^#[0-9a-f]{6}$/i.test(String(lm.colour || '')) ? lm.colour : poiType.bg;
+        const bg = /^#[0-9a-f]{6}$/i.test(String(lm.colour || '')) ? lm.colour : poiType.colour;
         marker = L.marker(point, {
           icon: L.divIcon({
             className: '',
