@@ -85,9 +85,9 @@ Reviewed the full diff of both PRs against `hwrt-v2-install`.
 
 **Worth knowing (not regressions):**
 
-1. **Renamed sectors or markers come back on the next import.** `sitemap:import` matches GA sectors by name and markers by (category, name). If an admin renames one in Settings → Map overlays, the next deploy (or map refresh, which also calls `sitemap:import`) adds the original name back as a second copy. The old `updateOrCreate` code did the same, so this is not new. The cleanest fix is to store a stable source key (for example the feature's index or ID in the package file) and match on that instead of the name.
+1. **Renamed sectors or markers come back on the next import.** `sitemap:import` matches GA sectors by name and markers by (category, name). If an admin renames one in Settings → Map overlays, the next deploy (or map refresh, which also calls `sitemap:import`) adds the original name back as a second copy. The old `updateOrCreate` code did the same, so this is not new. **Fixed in PR #19:** imported rows now carry a stable `import_key` and the importer matches on it. Rows renamed on the server before #19 is deployed still get one duplicate on the first import afterwards.
 2. **An open map popup shows stale details.** Because the popup isn't rebuilt while open, its elapsed time doesn't tick until it is closed. This is the intended trade-off for keeping the typed note.
-3. **The standalone viewer needs internet access.** `sitemap/viewer.html` loads Leaflet from unpkg.com, unlike the app, which serves Leaflet locally. If the viewer is used on a site network without internet, it will be blank. This is how it always worked.
+3. **The standalone viewer needs internet access.** `sitemap/viewer.html` loads Leaflet from unpkg.com, unlike the app, which serves Leaflet locally. If the viewer is used on a site network without internet, it will be blank. This is how it always worked. **Fixed afterwards:** the viewer now loads Leaflet from a copy shipped in `sitemap/vendor/leaflet/` first, then the app's `/vendor/leaflet/`, then unpkg.com.
 
 ---
 
@@ -140,9 +140,9 @@ In rough priority order:
 2. **Back up and deploy** (section 6). Needs server access (SSH host, user, key) and an off-host backup folder, or Kevin runs the steps.
 3. **Keep `main` and `hwrt-v2-install` together.** They are the same commit today. After merging #14 and #15 into `hwrt-v2-install`, bring `main` up to it as well (a fast-forward). Later, consider switching the server's update script to deploy from `main` and retiring `hwrt-v2-install`, so there is only one line.
 4. **Close stale PRs** #10–#13 after a quick check (section 2).
-5. **Fix renamed-overlay duplicates** (section 4, item 1).
+5. ~~**Fix renamed-overlay duplicates** (section 4, item 1).~~ Done in PR #19 (merged 2026-12-10).
 6. **Finish modularising the map code** (step D, not done in #15): split `public/js/hwrt-map.js` by layer type, and move the inline JS out of `resources/views/settings/landmarks.blade.php` and `resources/views/entries/create.blade.php`.
-7. **Serve Leaflet locally in `sitemap/viewer.html`** if the standalone viewer will be used offline (section 4, item 3).
+7. ~~**Serve Leaflet locally in `sitemap/viewer.html`** (section 4, item 3).~~ Done on `claude/peaceful-planck-gmixx1`; with the bundled copy, all 4 Playwright tests pass here, offline included.
 
 ---
 
