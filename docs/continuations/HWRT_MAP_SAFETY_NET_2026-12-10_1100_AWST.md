@@ -74,7 +74,7 @@ Gotchas:
 
 1. Merge #14, then #15, into `hwrt-v2-install`.
 2. On the server (`~/hwrt-v2`), first run `git status --short`; the worktree must be clean. Then take an extra full snapshot of the app as it is now:
-   `tar -czf ~/hwrt-live-$(date +%Y%m%d-%H%M).tar.gz --exclude=vendor --exclude=node_modules -C ~ hwrt-v2`
+   `(umask 077 && tar -czf ~/hwrt-live-$(date +%Y%m%d-%H%M).tar.gz --exclude=vendor --exclude=node_modules -C ~ hwrt-v2)`. The archive holds `.env`, so keep it private (mode 600) and delete it once the off-host copy is verified.
 3. `HWRT_OFFSITE_BACKUP_DIR=<off-host dir> ./scripts/update-hwrt.sh`, run on `hwrt-v2-install`.
 4. Hard-refresh `/map` (Ctrl+F5) and check that GA borders, road labels and markers are unchanged. Nothing should move:
    - the live app already used the correct conversion;
