@@ -9,10 +9,11 @@ ESRI world file (`.jgw`/`.pgw`) and a `.json` sidecar giving its exact extent; e
 GeoJSON in the same CRS. `manifest.json` lists all layers with their extents, so a client never
 has to read world files. `viewer.html` is a zero-backend Leaflet reference implementation (open it
 over any static server, e.g. `python3 -m http.server` in this folder) — click drops a pin and shows
-its easting/northing.
+its easting/northing. It loads Leaflet from `vendor/leaflet/` in this folder first, so it works
+offline; failing that, from the HWRT app's `/vendor/leaflet/`, then from unpkg.com.
 
 No GPS, no web-mercator, no zoom-out beyond the site: Leaflet `CRS.Simple` with 1 unit = 1 m
-(`latlng = [-northing, easting]`). Pins are stored as `(easting, northing)` and therefore work on
+(`latlng = [northing, easting]`; `CRS.Simple` already draws north up, so northing is never negated). Pins are stored as `(easting, northing)` and therefore work on
 any layer, and survive imagery refreshes.
 
 Excluded on purpose: the Yara Pilbara plant immediately east of Site C is masked out of the GMC

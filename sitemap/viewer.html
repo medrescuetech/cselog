@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <title>SCJV site map — standalone viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   html, body, #map { height: 100%; margin: 0; background: #1b1b1b; }
   .leaflet-control-layers label { white-space: nowrap; }
@@ -18,15 +17,36 @@
 <div id="map"></div>
 <div id="coords">E — N —</div>
 <div id="opacity"><label>plan opacity <input type="range" min="0" max="1" step="0.05" value="1"></label></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+// Leaflet 1.9.4, from the first place that has it: the copy shipped in this package (works
+// offline), the HWRT app's own copy (when served by the app at /sitemap/), then the public CDN.
+const LEAFLET_SOURCES = ['vendor/leaflet/', '/vendor/leaflet/', 'https://unpkg.com/leaflet@1.9.4/dist/'];
+
+function loadLeaflet(i = 0) {
+  if (i >= LEAFLET_SOURCES.length) return Promise.reject(new Error('Leaflet could not be loaded.'));
+  const base = LEAFLET_SOURCES[i];
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = base + 'leaflet.js';
+    script.onload = () => (window.L ? resolve(base) : reject(new Error('not Leaflet')));
+    script.onerror = reject;
+    document.head.appendChild(script);
+  }).then(found => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = found + 'leaflet.css';
+    document.head.appendChild(css);
+    return found;
+  }, () => loadLeaflet(i + 1));
+}
+
 // One flat coordinate system: Leaflet CRS.Simple where lng = MGA50 easting (m), lat = northing (m).
 // CRS.Simple already draws increasing lat up the screen, so northing is NOT negated.
 // Must match public/js/hwrt-geo.js in the app (checked by MapCoordinateGuardTest).
 const toLL = (e, n) => L.latLng(Number(n), Number(e));
 const fromLL = ll => ({ e: ll.lng, n: ll.lat });
 
-fetch('manifest.json').then(r => r.json()).then(async m => {
+loadLeaflet().then(() => fetch('manifest.json')).then(r => r.json()).then(async m => {
   const ext = m.extent;
   const map = L.map('map', { crs: L.CRS.Simple, minZoom: -6, maxZoom: 4, zoomSnap: 0.25,
                              maxBounds: L.latLngBounds(toLL(ext.xmin - 500, ext.ymin - 500), toLL(ext.xmax + 500, ext.ymax + 500)) });
@@ -68,6 +88,8 @@ fetch('manifest.json').then(r => r.json()).then(async m => {
   const cf = m.rasters.find(r => r.id.startsWith('site-cf') && r.default_visible) || m.rasters[0];
   map.fitBounds(L.latLngBounds(toLL(cf.extent.xmin, cf.extent.ymin), toLL(cf.extent.xmax, cf.extent.ymax)));
   window.sitemapViewer = { map, toLL, fromLL, manifest: m, groups };
+}).catch(error => {
+  document.getElementById('coords').textContent = `Map could not load: ${error.message}`;
 });
 </script>
 </body>
