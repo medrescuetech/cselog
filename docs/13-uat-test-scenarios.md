@@ -6,6 +6,7 @@ These scenarios step through every HWRT feature by doing real data entry. Each s
 
 - **Run these on a test copy, not live.** Scenario 3 edits map overlays and Scenario 15 refreshes the map. On live, both would change the real site map. On live, run only Scenarios 4–13, and use the cleanup at the end.
 - All test data starts with `UAT`, so it is easy to find and remove later.
+- Never write the `uat.*` passwords in this document or in a shared chat. Generate a fresh password for each account, for example with a password manager. On live, deactivate the accounts as soon as testing ends (see Cleanup).
 - Times are relative to when you test. "Now − 40 min" means 40 minutes before the time on your clock, Perth time.
 - Coordinates are MGA Zone 50 (EPSG:28350), in metres. Easting is the 6-digit value and northing is the 7-digit value.
 - The board turns an entry amber after 2 h open and red after 4 h (`HWRT_AMBER_HOURS` / `HWRT_RED_HOURS`). The board and map refresh every 15 s.
@@ -13,7 +14,7 @@ These scenarios step through every HWRT feature by doing real data entry. Each s
 | Tester | Username | Role | Used in |
 |---|---|---|---|
 | Your normal admin | (existing) | Admin | 1–3, 13–15 |
-| Ursula Admin | `uat.admin` | Admin | 13 |
+| UAT Ursula Admin | `uat.admin` | Admin | 13 |
 | Luke Logger | `uat.logger` | User | 4–12 |
 | Vera Viewer (to be deactivated) | `uat.inactive` | User | 13 |
 
@@ -30,12 +31,12 @@ These scenarios step through every HWRT feature by doing real data entry. Each s
 | Email | `uat.admin@example.com` | (blank) | (blank) |
 | Role | Admin | User | User |
 | Active | Yes | Yes | Yes |
-| Password / Confirm | `UatAdminPass2026!` | `UatLoggerPass2026!` | `UatViewerPass2026!` |
+| Password / Confirm | a fresh 16+ character password | a fresh 16+ character password | a fresh 16+ character password |
 
 Negative checks:
 - Username `uat logger` (contains a space) is rejected.
 - Password `short123` is rejected (minimum 12 characters).
-- Confirm `UatLoggerPass2026?`, which does not match, is rejected.
+- A Confirm value that differs from the password by one character is rejected.
 - Creating `uat.admin` a second time is rejected as a duplicate.
 
 **Settings → Work types → Add**:
@@ -334,7 +335,7 @@ Leave 4.1, 4.5, 5 (Trench), 7 and 8.1 open.
    - The board, map, log, reports and logbook all work.
 2. As your admin, edit `uat.inactive` and set Active to No. Logging in as `uat.inactive` must then fail.
 3. Log in as `uat.admin`. Try to set your own Role to User or Active to No; this must be refused ("You cannot deactivate or remove the Admin role from your own account.").
-4. As admin, reset `uat.logger`'s password to `UatLoggerPass2027!`. The old password stops working and the new one works.
+4. As admin, reset `uat.logger`'s password to another fresh password. The old password stops working and the new one works.
 5. Check that the **Support** link opens https://support.akgmed.org/ in a new tab.
 6. **Error log:** open `/error`, download the log, and check it contains no passwords. Only clear the log on a test copy.
 
