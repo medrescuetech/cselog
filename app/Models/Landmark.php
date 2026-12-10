@@ -6,18 +6,19 @@ use Illuminate\Database\Eloquent\Model;
 
 class Landmark extends Model
 {
-    /** marker_type => [label, colour] for the quick-add points of interest on /map. */
+    /** Quick-add points of interest on /map. The single source for the map's POI dots too:
+     * resources/views/partials/map-assets.blade.php passes this to hwrt-map.js. */
     public const POI_TYPES = [
-        'ert_pickup' => ['ERT pickup point', '#2563eb'],
-        'aed' => ['AED', '#dc2626'],
-        'first_aid' => ['First aid kit', '#16a34a'],
-        'lv_rescue' => ['LV rescue kit', '#eab308'],
-        'muster_point' => ['Muster point', '#22c55e'],
-        'obstruction' => ['Obstruction', '#f97316'],
-        'hydration' => ['Hydration station', '#0284c7'],
-        'gas_detector' => ['Gas detector', '#14b8a6'],
-        'works' => ['Works', '#a855f7'],
-        'risk' => ['Risk / hazard', '#ef4444'],
+        'ert_pickup' => ['label' => 'ERT pickup point', 'colour' => '#2563eb', 'glyph' => 'ERT', 'small' => true],
+        'aed' => ['label' => 'AED', 'colour' => '#dc2626', 'glyph' => '✚'],
+        'first_aid' => ['label' => 'First aid kit', 'colour' => '#16a34a', 'glyph' => '✚'],
+        'lv_rescue' => ['label' => 'LV rescue kit', 'colour' => '#eab308', 'glyph' => 'LV', 'small' => true],
+        'muster_point' => ['label' => 'Muster point', 'colour' => '#22c55e', 'glyph' => 'M'],
+        'obstruction' => ['label' => 'Obstruction', 'colour' => '#f97316', 'glyph' => '!'],
+        'hydration' => ['label' => 'Hydration station', 'colour' => '#0284c7', 'glyph' => 'H'],
+        'gas_detector' => ['label' => 'Gas detector', 'colour' => '#14b8a6', 'glyph' => 'G'],
+        'works' => ['label' => 'Works', 'colour' => '#a855f7', 'glyph' => 'W'],
+        'risk' => ['label' => 'Risk / hazard', 'colour' => '#ef4444', 'glyph' => '!'],
     ];
 
     /** Every marker_type the settings form and map renderer understand. */

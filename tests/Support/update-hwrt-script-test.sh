@@ -98,7 +98,7 @@ chmod +x "$FAKE_BIN/"*
 new_fixture() {
   APP="$TEMP/app-$1"
   OFFSITE="$TEMP/offsite-$1"
-  mkdir -p "$APP/scripts" "$APP/storage/app/private" "$APP/sitemap" "$APP/public" "$OFFSITE"
+  mkdir -p "$APP/scripts" "$APP/storage/app/private" "$APP/sitemap" "$APP/public" "$APP/bootstrap/cache" "$OFFSITE"
   cp "$ROOT/scripts/update-hwrt.sh" "$APP/scripts/update-hwrt.sh"
   : > "$APP/artisan"
   : > "$APP/composer.json"
@@ -158,7 +158,7 @@ grep -Fq 'git merge --ff-only target-commit' "$LOG"
 assert_absent 'checkout'
 grep -Fq 'down' "$LOG"
 grep -Fq 'up' "$LOG"
-[[ -f "$OFFSITE"/*/database-test.sql ]]
+compgen -G "$OFFSITE/*/database-test.sql" >/dev/null
 
 new_fixture remote-tag
 run_update success FAKE_CURRENT_REF=original --target v2.0.1
@@ -177,7 +177,7 @@ grep -Fq 'up' "$LOG"
 assert_absent 'git fetch'
 assert_absent 'git checkout'
 [[ "$(cat "$APP/ref-state")" == original ]]
-[[ ! -e "$OFFSITE"/*/database-test.sql ]]
+if compgen -G "$OFFSITE/*/database-test.sql" >/dev/null; then echo "Unexpected database backup."; exit 1; fi
 
 new_fixture composer-failure
 run_update failure FAKE_FAIL=composer

@@ -1,13 +1,11 @@
 @extends('layouts.app')
 @section('title', 'Log high risk work')
 @push('head')
-<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
-<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
-<script src="/js/hwrt-map.js?v={{ filemtime(public_path('js/hwrt-map.js')) }}"></script>
+@include('partials.map-assets')
 @endpush
 
 @section('content')
-<form method="post" action="{{ route('entries.store') }}" class="max-w-xl mx-auto space-y-5" x-data="logForm(@js($workTypes->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'is_other' => $t->is_other, 'requires_note' => $t->requires_note, 'notes_prompt' => $t->notes_prompt])->values()))" x-init="init()">
+<form method="post" action="{{ route('entries.store') }}" class="max-w-xl mx-auto space-y-5" x-data="logForm(@js($workTypes->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'is_other' => $t->is_other, 'requires_note' => $t->requires_note, 'notes_prompt' => $t->notes_prompt])->values()))">
   @csrf
   <input type="hidden" name="submission_key" value="{{ old('submission_key', (string) \Illuminate\Support\Str::uuid()) }}">
   <div class="flex items-baseline justify-between">

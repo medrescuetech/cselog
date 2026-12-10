@@ -2,7 +2,7 @@
 @section('title', 'Open board')
 
 @section('content')
-<div x-data="board()" x-init="init()">
+<div x-data="board()">
   <div class="flex items-baseline gap-3 mb-3">
     <h1 class="text-2xl font-bold">OPEN (<span x-text="entries.length"></span>)</h1>
     <span class="text-xs text-slate-500">refreshed <span x-text="ago"></span></span>

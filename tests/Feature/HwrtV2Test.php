@@ -419,23 +419,72 @@ class HwrtV2Test extends TestCase
                 'features' => [],
             ]));
         }
-        file_put_contents($features.'/site-c-roads.geojson', json_encode([
+        $line = fn (string $layer) => json_encode([
             'type' => 'FeatureCollection',
             'crs_epsg' => 28350,
             'source' => 'test',
             'features' => [[
                 'type' => 'Feature',
-                'properties' => ['Layer' => 'R-CENTRELINE', 'OBJECTID' => 1],
+                'properties' => ['Layer' => $layer, 'OBJECTID' => 1],
                 'geometry' => ['type' => 'LineString', 'coordinates' => [[476100, 7718400], [476200, 7718500]]],
             ]],
-        ]));
+        ]);
+        file_put_contents($features.'/site-c-named-roads.geojson', $line('HAUL ROAD'));
+        file_put_contents($features.'/site-c-roads.geojson', $line('R-CENTRELINE'));
 
         $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
         $this->assertDatabaseHas('areas', [
             'kind' => 'road',
-            'name' => 'R-Centreline 1',
+            'name' => 'Haul Road 1',
             'source_ref' => '1',
         ]);
+        $this->assertDatabaseHas('areas', [
+            'kind' => 'road_design',
+            'name' => 'R-centreline',
+            'source_ref' => '1',
+        ]);
+    }
+
+    public function test_sitemap_import_keeps_admin_edited_sectors_and_markers(): void
+    {
+        Storage::fake('local');
+        $path = Storage::disk('local')->path('testing-map-package');
+        $features = $path.DIRECTORY_SEPARATOR.'features';
+        mkdir($features, 0777, true);
+
+        foreach (['project-development-envelope.geojson', 'lease-boundaries.geojson', 'project-boundaries-infrastructure.geojson'] as $file) {
+            file_put_contents($features.'/'.$file, json_encode(['type' => 'FeatureCollection', 'crs_epsg' => 28350, 'features' => []]));
+        }
+        $square = fn (float $n) => ['type' => 'Polygon', 'coordinates' => [[[476000, $n], [476100, $n], [476100, $n + 100], [476000, $n + 100], [476000, $n]]]];
+        file_put_contents($features.'/ga-areas.geojson', json_encode([
+            'type' => 'FeatureCollection', 'crs_epsg' => 28350, 'source' => 'test',
+            'features' => [['type' => 'Feature', 'properties' => ['Name' => 'ga1'], 'geometry' => $square(7718800)]],
+        ]));
+        file_put_contents($features.'/site-c-markers.geojson', json_encode([
+            'type' => 'FeatureCollection', 'crs_epsg' => 28350, 'source' => 'test',
+            'features' => [['type' => 'Feature', 'properties' => ['Name' => 'Gate 1', 'category' => 'marker'],
+                'geometry' => ['type' => 'Point', 'coordinates' => [476050, 7718850]]]],
+        ]));
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $sector = MapSector::where('name', 'GA1')->firstOrFail();
+        $marker = Landmark::where('name', 'Gate 1')->firstOrFail();
+
+        $sector->update(['geometry' => $square(7718867), 'colour' => '#ff0000']);
+        $marker->update(['easting' => 476060, 'active' => false]);
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $this->assertEquals(7718867, $sector->fresh()->geometry['coordinates'][0][0][1]);
+        $this->assertSame('#ff0000', $sector->fresh()->colour);
+        $this->assertEquals(476060, $marker->fresh()->easting);
+        $this->assertFalse((bool) $marker->fresh()->active);
+        $this->assertSame(1, MapSector::where('name', 'GA1')->count());
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path, '--reset-overlays' => true]));
+        $this->assertEquals(7718800, $sector->fresh()->geometry['coordinates'][0][0][1]);
+        $this->assertSame('#a3e635', $sector->fresh()->colour);
+        $this->assertEquals(476050, $marker->fresh()->easting);
+        $this->assertTrue((bool) $marker->fresh()->active);
     }
 
     public function test_user_can_add_and_remove_poi_landmarks(): void

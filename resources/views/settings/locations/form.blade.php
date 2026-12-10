@@ -1,9 +1,7 @@
 @extends('layouts.app')
 @section('title', $location ? 'Edit location' : 'Add location')
 @push('head')
-<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
-<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
-<script src="{{ asset('js/hwrt-map.js') }}?v={{ filemtime(public_path('js/hwrt-map.js')) }}"></script>
+@include('partials.map-assets')
 @endpush
 @section('content')
 @php($editing = $location !== null)
