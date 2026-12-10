@@ -15,7 +15,9 @@ use Illuminate\Support\Facades\DB;
  * (kind, name) / (category, name).
  *
  * GA sectors and site markers are admin-editable (Settings → Map overlays), so the database
- * owns them once imported: existing rows are left untouched and only new names are added.
+ * owns them once imported: existing rows are left untouched and only new features are added.
+ * Each imported row carries a stable `import_key` (package file + name in that file), so a row
+ * an admin has renamed is still recognised and not imported a second time.
  * Pass --reset-overlays to overwrite them from the package files.
  */
 class ImportSitemap extends Command
@@ -149,9 +151,6 @@ class ImportSitemap extends Command
     private function importOverlays(string $dir): array
     {
         $nSectors = $nMarkers = 0;
-        $save = fn (string $model, array $keys, array $values) => $this->option('reset-overlays')
-            ? $model::updateOrCreate($keys, $values)
-            : $model::firstOrCreate($keys, $values);
 
         foreach (self::SECTOR_FILES as $file => [$colour, $opacity]) {
             $fc = $this->readCollection("{$dir}/{$file}");
@@ -160,8 +159,7 @@ class ImportSitemap extends Command
             }
             foreach ($fc['features'] as $i => $f) {
                 $name = mb_substr($this->nameFor($f['properties'] ?? []) ?: 'Sector '.($i + 1), 0, 120);
-                $save(MapSector::class,
-                    ['name' => $name],
+                $this->saveOverlay(MapSector::class, "{$file}#{$name}", ['name' => $name],
                     ['colour' => $colour, 'fill_opacity' => $opacity, 'geometry' => $f['geometry'],
                         'notes' => $fc['source'] ?? $file, 'sort_order' => $i, 'active' => true],
                 );
@@ -181,8 +179,9 @@ class ImportSitemap extends Command
                     continue;
                 }
                 $name = mb_substr($this->nameFor($p) ?: 'Marker '.($i + 1), 0, 120);
-                $save(Landmark::class,
-                    ['category' => (string) ($p['category'] ?? 'marker'), 'name' => $name],
+                $category = (string) ($p['category'] ?? 'marker');
+                $this->saveOverlay(Landmark::class, "{$file}#{$category}/{$name}",
+                    ['category' => $category, 'name' => $name],
                     [
                         'marker_type' => (string) ($p['marker_type'] ?? 'landmark'),
                         'colour' => (string) ($p['colour'] ?? '#ff5f1f'),
@@ -199,6 +198,45 @@ class ImportSitemap extends Command
         }
 
         return [$nSectors, $nMarkers];
+    }
+
+    /**
+     * Create or (with --reset-overlays) restore one package overlay, matched on its stable
+     * import key so an admin rename is not mistaken for a missing feature.
+     *
+     * 1. A row with this import key: leave it alone, or overwrite it on --reset-overlays.
+     * 2. Otherwise a row with the same identity ($match) and no key yet, imported before keys
+     *    existed: adopt it by giving it the key, and leave its admin-edited values alone.
+     * 3. Otherwise create it, unless another row already uses that identity (for example an
+     *    admin renamed a different sector to this name): then skip it with a warning.
+     */
+    private function saveOverlay(string $model, string $key, array $match, array $values): void
+    {
+        $key = mb_substr($key, 0, 191);
+        $row = $model::where('import_key', $key)->first();
+
+        if ($row) {
+            if ($this->option('reset-overlays')) {
+                $row->update($match + $values);
+            }
+
+            return;
+        }
+
+        $existing = $model::where($match)->first();
+        if ($existing && $existing->import_key === null) {
+            $existing->update(['import_key' => $key] + ($this->option('reset-overlays') ? $values : []));
+
+            return;
+        }
+
+        if ($existing) {
+            $this->warn("skipped {$key}: an overlay with that name already exists (".$existing->import_key.')');
+
+            return;
+        }
+
+        $model::create(['import_key' => $key] + $match + $values);
     }
 
     private function readCollection(string $path): ?array

@@ -125,7 +125,7 @@ Make it configurable per site; the app ships with Esri World Imagery.
 |---|---|---|
 | Rasters, manifest, ArcGIS feature dumps (`project-*`, `lease-*`, `site-c-roads`) | Runtime package `storage/app/hwrt-sitemap/current` | `hwrt:map-refresh`, then `sitemap:import` re-imports them on every deploy. |
 | Named roads (`site-c-named-roads`) | Runtime package | Re-imported wholesale on every deploy. |
-| GA sectors (`ga-areas`) and site markers (`site-c-markers`) | **Database**, after first import | Edit in Settings → Map overlays. `sitemap:import` only adds names it hasn't seen; it never overwrites an existing sector or marker. Use `sitemap:import --reset-overlays` to deliberately reset them from the package files. |
+| GA sectors (`ga-areas`) and site markers (`site-c-markers`) | **Database**, after first import | Edit in Settings → Map overlays. `sitemap:import` only adds features it hasn't seen; it never overwrites an existing sector or marker. Each imported row keeps an `import_key` (package file + its name in that file), so renaming a sector or marker does not make the next import add the original again. Rows imported before keys existed are matched by name once and given their key. If a new package feature's name is already used by another row, it is skipped with a warning. Use `sitemap:import --reset-overlays` to deliberately reset them (names included) from the package files. |
 
 Rules for code changes:
 
