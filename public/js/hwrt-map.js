@@ -133,9 +133,7 @@ window.HwrtMap = (function () {
       throw new Error('Map manifest does not contain usable raster data.');
     }
 
-    // Reference raster: explicit manifest flag, else the Site C/F drone imagery, else the first visible layer.
-    const preferred = m.rasters.find(r => r.reference === true)
-      || m.rasters.find(r => r.id && r.id.startsWith('site-cf') && r.default_visible)
+    const preferred = m.rasters.find(r => r.id && r.id.startsWith('site-cf') && r.default_visible)
       || m.rasters.find(r => r.default_visible)
       || m.rasters[0];
 

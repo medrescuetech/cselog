@@ -131,4 +131,4 @@ Rules for code changes:
 
 - All easting/northing ↔ Leaflet conversion goes through `public/js/hwrt-geo.js` (`toLL`, `fromLL`, `extentBounds`, `coordsToLatLng`). Never negate northing: `L.CRS.Simple` already flips y. `MapCoordinateGuardTest` fails on raw `L.latLng(` elsewhere.
 - Map pages load scripts through `resources/views/partials/map-assets.blade.php`. POI types are defined once in `Landmark::POI_TYPES` and passed to the JS from there.
-- The browser test `map features are drawn where their MGA50 coordinates say` checks rendered positions against the reference raster's pixel grid. A manifest raster can be marked `"reference": true` to make it the reference; otherwise the Site C/F drone imagery is used.
+- The browser test `map features are drawn where their MGA50 coordinates say` checks rendered positions against the reference raster's pixel grid. The reference raster is the visible `site-cf*` drone imagery, falling back to the first visible raster.
