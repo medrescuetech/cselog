@@ -445,7 +445,8 @@ class HwrtV2Test extends TestCase
         ]);
     }
 
-    public function test_sitemap_import_keeps_admin_edited_sectors_and_markers(): void
+    /** A minimal map package with one GA sector per name in $sectors and one "Gate 1" marker. */
+    private function writeOverlayPackage(array $sectors = ['ga1']): string
     {
         Storage::fake('local');
         $path = Storage::disk('local')->path('testing-map-package');
@@ -455,16 +456,29 @@ class HwrtV2Test extends TestCase
         foreach (['project-development-envelope.geojson', 'lease-boundaries.geojson', 'project-boundaries-infrastructure.geojson'] as $file) {
             file_put_contents($features.'/'.$file, json_encode(['type' => 'FeatureCollection', 'crs_epsg' => 28350, 'features' => []]));
         }
-        $square = fn (float $n) => ['type' => 'Polygon', 'coordinates' => [[[476000, $n], [476100, $n], [476100, $n + 100], [476000, $n + 100], [476000, $n]]]];
         file_put_contents($features.'/ga-areas.geojson', json_encode([
             'type' => 'FeatureCollection', 'crs_epsg' => 28350, 'source' => 'test',
-            'features' => [['type' => 'Feature', 'properties' => ['Name' => 'ga1'], 'geometry' => $square(7718800)]],
+            'features' => array_map(fn ($name) => ['type' => 'Feature', 'properties' => ['Name' => $name],
+                'geometry' => $this->overlaySquare(7718800)], $sectors),
         ]));
         file_put_contents($features.'/site-c-markers.geojson', json_encode([
             'type' => 'FeatureCollection', 'crs_epsg' => 28350, 'source' => 'test',
             'features' => [['type' => 'Feature', 'properties' => ['Name' => 'Gate 1', 'category' => 'marker'],
                 'geometry' => ['type' => 'Point', 'coordinates' => [476050, 7718850]]]],
         ]));
+
+        return $path;
+    }
+
+    private function overlaySquare(float $n): array
+    {
+        return ['type' => 'Polygon', 'coordinates' => [[[476000, $n], [476100, $n], [476100, $n + 100], [476000, $n + 100], [476000, $n]]]];
+    }
+
+    public function test_sitemap_import_keeps_admin_edited_sectors_and_markers(): void
+    {
+        $path = $this->writeOverlayPackage();
+        $square = fn (float $n) => $this->overlaySquare($n);
 
         $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
         $sector = MapSector::where('name', 'GA1')->firstOrFail();
@@ -485,6 +499,57 @@ class HwrtV2Test extends TestCase
         $this->assertSame('#a3e635', $sector->fresh()->colour);
         $this->assertEquals(476050, $marker->fresh()->easting);
         $this->assertTrue((bool) $marker->fresh()->active);
+    }
+
+    public function test_sitemap_import_does_not_duplicate_renamed_overlays(): void
+    {
+        $path = $this->writeOverlayPackage();
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+
+        MapSector::where('name', 'GA1')->firstOrFail()->update(['name' => 'GA1 North']);
+        Landmark::where('name', 'Gate 1')->firstOrFail()->update(['name' => 'Main Gate']);
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $this->assertSame(1, MapSector::count());
+        $this->assertSame('GA1 North', MapSector::first()->name);
+        $this->assertSame(0, Landmark::where('name', 'Gate 1')->count());
+        $this->assertSame(1, Landmark::where('name', 'Main Gate')->count());
+
+        // --reset-overlays restores the package name on the same row.
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path, '--reset-overlays' => true]));
+        $this->assertSame(1, MapSector::count());
+        $this->assertSame('GA1', MapSector::first()->name);
+        $this->assertSame(1, Landmark::where('name', 'Gate 1')->count());
+    }
+
+    public function test_sitemap_import_adopts_rows_imported_before_keys_existed(): void
+    {
+        $path = $this->writeOverlayPackage();
+        $legacy = MapSector::create(['name' => 'GA1', 'colour' => '#ff0000', 'fill_opacity' => 0,
+            'geometry' => $this->overlaySquare(7718867)]);
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $this->assertSame(1, MapSector::count());
+        $this->assertSame('ga-areas.geojson#GA1', $legacy->fresh()->import_key);
+        $this->assertSame('#ff0000', $legacy->fresh()->colour);
+
+        // Once adopted, a rename no longer brings the package copy back.
+        $legacy->update(['name' => 'GA1 North']);
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $this->assertSame(1, MapSector::count());
+    }
+
+    public function test_sitemap_import_skips_a_new_feature_whose_name_is_taken(): void
+    {
+        $path = $this->writeOverlayPackage(['ga1']);
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        MapSector::where('name', 'GA1')->firstOrFail()->update(['name' => 'GA2']);
+
+        // The package now also ships a GA2; an admin already gave that name to the old GA1.
+        $path = $this->writeOverlayPackage(['ga1', 'ga2']);
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $this->assertSame(1, MapSector::count());
+        $this->assertSame('ga-areas.geojson#GA1', MapSector::first()->import_key);
     }
 
     public function test_user_can_add_and_remove_poi_landmarks(): void
