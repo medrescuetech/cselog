@@ -419,21 +419,28 @@ class HwrtV2Test extends TestCase
                 'features' => [],
             ]));
         }
-        file_put_contents($features.'/site-c-roads.geojson', json_encode([
+        $line = fn (string $layer) => json_encode([
             'type' => 'FeatureCollection',
             'crs_epsg' => 28350,
             'source' => 'test',
             'features' => [[
                 'type' => 'Feature',
-                'properties' => ['Layer' => 'R-CENTRELINE', 'OBJECTID' => 1],
+                'properties' => ['Layer' => $layer, 'OBJECTID' => 1],
                 'geometry' => ['type' => 'LineString', 'coordinates' => [[476100, 7718400], [476200, 7718500]]],
             ]],
-        ]));
+        ]);
+        file_put_contents($features.'/site-c-named-roads.geojson', $line('HAUL ROAD'));
+        file_put_contents($features.'/site-c-roads.geojson', $line('R-CENTRELINE'));
 
         $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
         $this->assertDatabaseHas('areas', [
             'kind' => 'road',
-            'name' => 'R-Centreline 1',
+            'name' => 'Haul Road 1',
+            'source_ref' => '1',
+        ]);
+        $this->assertDatabaseHas('areas', [
+            'kind' => 'road_design',
+            'name' => 'R-centreline',
             'source_ref' => '1',
         ]);
     }

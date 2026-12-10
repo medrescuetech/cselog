@@ -8,6 +8,7 @@ on:
       - "v2/**"
       - "feature/**"
       - "fix/**"
+      - "hwrt-v2-install"
   pull_request:
   workflow_dispatch:
 

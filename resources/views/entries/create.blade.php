@@ -1,9 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Log high risk work')
 @push('head')
-<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
-<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
-<script src="/js/hwrt-map.js?v={{ filemtime(public_path('js/hwrt-map.js')) }}"></script>
+@include('partials.map-assets')
 @endpush
 
 @section('content')
