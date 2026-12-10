@@ -543,7 +543,7 @@ class HwrtV2Test extends TestCase
     {
         $path = $this->writeOverlayPackage();
         $sector = MapSector::create(['name' => 'North', 'notes' => 'test', 'colour' => '#ff0000',
-            'fill_opacity' => 0, 'geometry' => $this->overlaySquare(7718800)]);
+            'fill_opacity' => 0, 'geometry' => array_reverse($this->overlaySquare(7718800), true)]);
         $marker = Landmark::create(['name' => 'Entry', 'category' => 'marker', 'source' => 'test',
             'easting' => 476050, 'northing' => 7718850, 'active' => false]);
 
@@ -558,6 +558,21 @@ class HwrtV2Test extends TestCase
         $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path, '--reset-overlays' => true]));
         $this->assertSame('GA1', $sector->fresh()->name);
         $this->assertSame('Gate 1', $marker->fresh()->name);
+    }
+
+    public function test_reset_skips_a_renamed_sector_when_its_old_name_is_taken(): void
+    {
+        $path = $this->writeOverlayPackage();
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path]));
+        $sector = MapSector::where('name', 'GA1')->firstOrFail();
+        $sector->update(['name' => 'North']);
+        $manual = MapSector::create(['name' => 'GA1', 'colour' => '#ff0000',
+            'fill_opacity' => 0, 'geometry' => $this->overlaySquare(7718867)]);
+
+        $this->assertSame(0, Artisan::call('sitemap:import', ['--path' => $path, '--reset-overlays' => true]));
+        $this->assertStringContainsString('already exists', Artisan::output());
+        $this->assertSame('North', $sector->fresh()->name);
+        $this->assertNull($manual->fresh()->import_key);
     }
 
     public function test_import_defers_ambiguous_legacy_matches(): void

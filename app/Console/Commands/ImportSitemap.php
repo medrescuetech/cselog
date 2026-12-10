@@ -277,7 +277,12 @@ class ImportSitemap extends Command
 
     private function overlayPosition(array $data): string
     {
-        return json_encode($data['geometry'] ?? [$data['category'], $data['easting'], $data['northing']], JSON_THROW_ON_ERROR);
+        // JSON object member order may change on a database round trip.
+        $position = isset($data['geometry'])
+            ? [$data['geometry']['type'], $data['geometry']['coordinates']]
+            : [$data['category'], $data['easting'], $data['northing']];
+
+        return json_encode($position, JSON_THROW_ON_ERROR);
     }
 
     private function readCollection(string $path): ?array
