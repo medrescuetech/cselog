@@ -1,9 +1,8 @@
 /* HWRT map: Leaflet on CRS.Simple where 1 unit = 1 m of MGA50 (EPSG:28350).
- * latlng = [northing, easting]; CRS.Simple's transformation (1,0,-1,0) already maps lat up the screen.
- * Layers come from the sitemap manifest (/api/layers); nothing here knows about lat/lng. */
+ * All coordinate conversion goes through HwrtGeo (hwrt-geo.js, load it first).
+ * Layers come from the sitemap manifest (/api/layers). */
 window.HwrtMap = (function () {
-  const toLL = (e, n) => L.latLng(Number(n), Number(e));
-  const fromLL = ll => ({ e: ll.lng, n: ll.lat });
+  const { toLL, fromLL, extentBounds, coordsToLatLng } = window.HwrtGeo;
   const Z = { imagery: 10, prints: 20, plan: 30 };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const title = value => String(value || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
@@ -161,10 +160,7 @@ window.HwrtMap = (function () {
       maxZoom: 6,
       zoomSnap: 0.25,
       attributionControl: false,
-      maxBounds: L.latLngBounds(
-        toLL(Number(ext.xmin) - 300, Number(ext.ymin) - 300),
-        toLL(Number(ext.xmax) + 300, Number(ext.ymax) + 300)
-      ),
+      maxBounds: extentBounds(ext, 300),
       maxBoundsViscosity: 0.8,
       ...(opts.leaflet || {}),
     });
@@ -180,11 +176,7 @@ window.HwrtMap = (function () {
         continue;
       }
 
-      const b = L.latLngBounds(
-        toLL(r.extent.xmin, r.extent.ymin),
-        toLL(r.extent.xmax, r.extent.ymax)
-      );
-      const ov = L.imageOverlay(r.url, b, {
+      const ov = L.imageOverlay(r.url, extentBounds(r.extent), {
         opacity: Number.isFinite(Number(r.opacity)) ? Number(r.opacity) : 1,
         zIndex: Z[r.group] || 25,
         className: r.group === 'imagery' && !String(r.id || '').startsWith('basemap') ? 'hwrt-nodata-black' : '',
@@ -219,10 +211,7 @@ window.HwrtMap = (function () {
     if (!map.hasLayer(preferredOverlay)) preferredOverlay.addTo(map);
 
     // Critical ordering: position the viewport before any optional API request can fail.
-    const preferredBounds = L.latLngBounds(
-      toLL(preferred.extent.xmin, preferred.extent.ymin),
-      toLL(preferred.extent.xmax, preferred.extent.ymax)
-    );
+    const preferredBounds = extentBounds(preferred.extent);
     const viewStorageKey = opts.viewKey ? `hwrt.map.view.${opts.viewKey}` : null;
     let siteDefaultView = validView(m.default_view, ext);
     map.fitBounds(preferredBounds);
@@ -232,7 +221,7 @@ window.HwrtMap = (function () {
     requestAnimationFrame(() => map.invalidateSize({ pan: false }));
 
     // Optional layers exist immediately so the basemap remains usable if their APIs fail.
-    const coords = { coordsToLatLng: c => toLL(c[0], c[1]) };
+    const coords = { coordsToLatLng };
     const areaStyle = f => ({
       color: f.properties.colour || '#fff',
       weight: f.properties.kind === 'infrastructure' ? 1 : 2,
@@ -256,7 +245,7 @@ window.HwrtMap = (function () {
     overlays['Named infrastructure'] = infraAreas;
 
     const roads = L.geoJSON(null, {
-      coordsToLatLng: c => toLL(c[0], c[1]),
+      ...coords,
       style: f => ({
         color: styling.road || f.properties.colour || '#e2e8f0',
         weight: 1.5,
@@ -306,7 +295,7 @@ window.HwrtMap = (function () {
     };
 
     const sectors = L.geoJSON(null, {
-      coordsToLatLng: c => toLL(c[0], c[1]),
+      ...coords,
       style: f => ({
         color: styling.ga || f.properties.colour || '#38bdf8',
         weight: 3,
@@ -417,6 +406,7 @@ window.HwrtMap = (function () {
       toLL,
       fromLL,
       manifest: m,
+      preferredRaster: preferred,
       defaultView: siteDefaultView,
       currentView,
       setDefaultView: view => {

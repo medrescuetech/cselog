@@ -2,10 +2,7 @@
 @section('title', 'Map')
 @section('main-class', 'relative')
 @push('head')
-<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
-<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
-<script src="/js/hwrt-map.js?v={{ filemtime(public_path('js/hwrt-map.js')) }}"></script>
-<script src="/js/hwrt-draw.js?v={{ filemtime(public_path('js/hwrt-draw.js')) }}"></script>
+@include('partials.map-assets', ['extra' => ['hwrt-draw']])
 <style>
   #map { position: absolute; inset: 0; background: #0f172a; }
   .leaflet-container { font: inherit; }
