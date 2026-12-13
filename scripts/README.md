@@ -13,6 +13,9 @@ cd /home/akgmxkpo/hwrt-test
 PHP_BIN=/usr/local/bin/ea-php83 COMPOSER_BIN=/home/akgmxkpo/bin/composer ./scripts/update-test.sh
 ```
 
+Use the PHP path of your host. `ls /opt/cpanel/ea-php*/root/usr/bin/php` and
+`command -v php composer` print the real paths.
+
 Switch the test site to another branch:
 
 ```bash

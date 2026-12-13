@@ -81,6 +81,16 @@ cd ~/hwrt-test
 /usr/local/bin/ea-php83 ~/bin/composer install --no-dev --optimize-autoloader
 ```
 
+If `/usr/local/bin/ea-php83` is missing, find the real PHP 8.3 binary and Composer on the host:
+
+```bash
+ls /opt/cpanel/ea-php*/root/usr/bin/php
+command -v php composer
+```
+
+Use the path that prints in place of `/usr/local/bin/ea-php83` in the commands below. Without
+`vendor/`, every page returns a 500 error with an empty body.
+
 Then make the application key and build the database:
 
 ```bash
