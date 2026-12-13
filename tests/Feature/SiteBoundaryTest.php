@@ -142,6 +142,19 @@ class SiteBoundaryTest extends TestCase
         $this->assertSame(1, Landmark::count());
     }
 
+    public function test_emergency_marker_may_sit_outside_the_site_boundary(): void
+    {
+        $this->lease();
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post('/settings/landmarks', [
+            'name' => 'First Aid Kit - Flare Office', 'marker_type' => 'emergency', 'colour' => '#22c55e',
+            'easting' => 400000, 'northing' => 7700000, 'active' => 1, 'label_visible' => 1,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('emergency', Landmark::sole()->marker_type);
+    }
+
     public function test_marker_saved_outside_the_boundary_stays_editable(): void
     {
         $this->lease();
