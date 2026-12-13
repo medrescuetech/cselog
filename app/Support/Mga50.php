@@ -20,11 +20,23 @@ final class Mga50
     /** Validation rules for an easting. Pass extra rules such as 'nullable' or 'required_without:location_id'. */
     public static function easting(string ...$extra): string
     {
-        return self::rules($extra, self::EASTING_MIN, self::EASTING_MAX);
+        return implode('|', self::eastingRules(...$extra));
     }
 
     /** Validation rules for a northing. Pass extra rules such as 'nullable' or 'required_without:location_id'. */
     public static function northing(string ...$extra): string
+    {
+        return implode('|', self::northingRules(...$extra));
+    }
+
+    /** The easting rules as a list, for a form that adds its own rule objects. */
+    public static function eastingRules(string ...$extra): array
+    {
+        return self::rules($extra, self::EASTING_MIN, self::EASTING_MAX);
+    }
+
+    /** The northing rules as a list, for a form that adds its own rule objects. */
+    public static function northingRules(string ...$extra): array
     {
         return self::rules($extra, self::NORTHING_MIN, self::NORTHING_MAX);
     }
@@ -36,8 +48,9 @@ final class Mga50
             && $northing >= self::NORTHING_MIN && $northing <= self::NORTHING_MAX;
     }
 
-    private static function rules(array $extra, float $min, float $max): string
+    /** @return list<string> */
+    private static function rules(array $extra, float $min, float $max): array
     {
-        return implode('|', [...($extra ?: ['required']), 'numeric', 'between:'.$min.','.$max]);
+        return [...($extra ?: ['required']), 'numeric', 'between:'.$min.','.$max];
     }
 }

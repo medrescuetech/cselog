@@ -109,6 +109,8 @@ class LocationImportController extends Controller
             } elseif ($row['epsg'] !== '28350' || ! is_numeric($e) || ! is_numeric($n)
                 || ! Mga50::contains((float) $e, (float) $n)) {
                 $row['error'] = 'Expected numeric MGA Zone 50 coordinates and epsg 28350.';
+            } elseif (! Area::coversSite((float) $e, (float) $n)) {
+                $row['error'] = 'Coordinate is outside the site boundary.';
             } elseif (isset($seenNames[$name]) || ($code !== '' && isset($seenCodes[$code]))
                 || Location::whereRaw('LOWER(name) = ?', [$name])->exists()
                 || ($code !== '' && Location::whereRaw('LOWER(code) = ?', [$code])->exists())) {

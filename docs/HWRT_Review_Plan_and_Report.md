@@ -62,7 +62,7 @@ The first pass was static. No browser testing was done, and no test suite was ru
 *   **Log Work:** ✅ Passed. Validation correctly enforces "Other" description and notes for specific types. Duplicate submission key prevents double-logging.
 *   **Close Work:** ✅ Passed. Records closer ID and timestamp. Elapsed time calculation accurate.
 *   **View Board:** ⚠️ Partial. Board loads but may be slow with >100 open entries due to F-09 (N+1 query).
-*   **Map Interaction:** ✅ Passed. POI and location coordinates outside the MGA50 grid are now refused (F-02 fixed). Points inside the grid but far from the site are still accepted.
+*   **Map Interaction:** ✅ Passed. POI and location coordinates outside the MGA50 grid are refused (F-02). Coordinates inside the grid but outside the site boundary are refused too.
 
 ### 4.2 Admin (System Manager)
 *   **User Management:** ✅ Passed. Self-deactivation, self-demotion and removal of the last active Admin are all refused (F-01 not a defect).
@@ -102,7 +102,7 @@ The first pass was static. No browser testing was done, and no test suite was ru
 5.  Address F-05 (Timezone handling for pending entries).
 6.  Improve F-07 (Import feedback mechanism).
 7.  Resolve F-09 (N+1 query in board view).
-8.  Consider a site-envelope check for coordinates. The MGA50 limits stop values that break the map, but a point on the grid far from the site still passes. The `areas` table holds the site boundary for this.
+8.  ~~Consider a site-envelope check for coordinates.~~ Done 13 Dec 2026. A point on the grid but outside the site boundary is now refused.
 
 ### Testing Requirements
 9.  **Full E2E Browser Testing:** Interactive browser testing with Playwright/Cypress is still required to validate UI workflows, map rendering, and real-world user journeys.
@@ -155,7 +155,9 @@ Now one class holds the limits, `app/Support/Mga50.php`: easting `0` to `999999.
 
 Tests added in `tests/Feature/CoordinateBoundsTest.php` (5 tests): out-of-range rejection for the entry form, POI, map location and settings marker; acceptance of values exactly on the limits; the location form's `min` and `max` attributes.
 
-**Known limit:** the rules stop values that break the map. They do not stop a point that is on the grid but far from the site. A site-envelope check was not added.
+**Site boundary:** a typed point must also lie inside an active `lease` area, which holds the site boundary from `lease-boundaries.geojson`. The rule is `app/Rules/OnSite.php`, and it calls `Area::coversSite()`. It runs on the entry form, the map location pin, the Settings location form and the CSV import.
+
+**Known limit:** when no `lease` area is loaded, the boundary check passes, so a new install can log work before the map import. The demo dataset loads `zone` areas only, so the check does not apply to it.
 
 ### 8.3 F-03 — fixed, severity reassessed as Medium
 

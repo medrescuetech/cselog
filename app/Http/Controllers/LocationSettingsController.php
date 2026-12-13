@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Area;
 use App\Models\Entry;
 use App\Models\Location;
+use App\Rules\OnSite;
 use App\Support\Mga50;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -150,7 +151,7 @@ class LocationSettingsController extends Controller
             'name' => ['required', 'string', 'max:160', Rule::unique('locations', 'name')->ignore($location?->id)],
             'code' => 'nullable|string|max:60',
             'aliases_text' => 'nullable|string|max:500',
-            'easting' => Mga50::easting(),
+            'easting' => [...Mga50::eastingRules(), new OnSite()],
             'northing' => Mga50::northing(),
             'reason' => 'nullable|string|max:255',
         ]);

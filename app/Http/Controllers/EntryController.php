@@ -7,6 +7,7 @@ use App\Models\Entry;
 use App\Models\Location;
 use App\Models\WorkType;
 use App\Models\WorkTag;
+use App\Rules\OnSite;
 use App\Support\Mga50;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -33,8 +34,8 @@ class EntryController extends Controller
             'location_id' => ['nullable', Rule::exists('locations', 'id')
                 ->where('status', 'active')->whereNull('merged_into_id')],
             'location_label' => 'required_without:location_id|nullable|string|max:160',
-            // Manual coordinates must lie on the MGA Zone 50 grid (same rule as every other form).
-            'easting' => Mga50::easting('required_without:location_id', 'nullable'),
+            // Manual coordinates must lie on the MGA Zone 50 grid, and inside the site boundary.
+            'easting' => [...Mga50::eastingRules('required_without:location_id', 'nullable'), new OnSite()],
             'northing' => Mga50::northing('required_without:location_id', 'nullable'),
             'other_description' => 'nullable|string|max:160',
             'notes' => 'nullable|string|max:2000',
