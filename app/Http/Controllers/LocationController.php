@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Area;
 use App\Models\Location;
+use App\Support\Mga50;
 use Illuminate\Http\Request;
 
 class LocationController extends Controller
@@ -48,7 +49,8 @@ class LocationController extends Controller
         $d = $request->validate([
             'name' => 'required|string|max:160|unique:locations,name',
             'code' => 'nullable|string|max:60',
-            'easting' => 'required|numeric', 'northing' => 'required|numeric',
+            'easting' => Mga50::easting(),
+            'northing' => Mga50::northing(),
         ]);
         $loc = Location::create($d + [
             'area_id' => Area::containing($d['easting'], $d['northing'])?->id,

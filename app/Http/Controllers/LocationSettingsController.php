@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Area;
 use App\Models\Entry;
 use App\Models\Location;
+use App\Support\Mga50;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -149,8 +150,8 @@ class LocationSettingsController extends Controller
             'name' => ['required', 'string', 'max:160', Rule::unique('locations', 'name')->ignore($location?->id)],
             'code' => 'nullable|string|max:60',
             'aliases_text' => 'nullable|string|max:500',
-            'easting' => 'required|numeric|between:0,999999.999',
-            'northing' => 'required|numeric|between:0,99999999.999',
+            'easting' => Mga50::easting(),
+            'northing' => Mga50::northing(),
             'reason' => 'nullable|string|max:255',
         ]);
         $data['code'] = trim((string) ($data['code'] ?? '')) ?: null;

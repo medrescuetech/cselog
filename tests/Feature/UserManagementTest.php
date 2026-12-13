@@ -333,6 +333,101 @@ class UserManagementTest extends TestCase
         $this->assertTrue($admin->fresh()->active);
     }
 
+    public function test_admin_cannot_deactivate_self_even_when_another_admin_exists(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'active' => true]);
+        $backup = User::factory()->create(['role' => 'admin', 'active' => true]);
+
+        $this->actingAs($admin)->patch("/settings/users/{$admin->id}", [
+            'name' => $admin->name,
+            'username' => $admin->username,
+            'email' => $admin->email,
+            'role' => 'admin',
+            'active' => '0',
+            'password' => '',
+            'password_confirmation' => '',
+        ])->assertSessionHasErrors(['user' => 'You cannot deactivate or remove the Admin role from your own account.']);
+
+        $this->assertTrue($admin->fresh()->active);
+        $this->assertSame('admin', $admin->fresh()->role);
+        $this->assertSame(2, User::query()->where('role', 'admin')->where('active', true)->count());
+    }
+
+    public function test_admin_cannot_demote_self_when_no_admin_remains(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'active' => true]);
+
+        $this->actingAs($admin)->patch("/settings/users/{$admin->id}", [
+            'name' => $admin->name,
+            'username' => $admin->username,
+            'email' => $admin->email,
+            'role' => 'user',
+            'active' => '1',
+            'password' => '',
+            'password_confirmation' => '',
+        ])->assertSessionHasErrors('user');
+
+        $this->assertSame('admin', $admin->fresh()->role);
+        $this->assertSame(1, User::query()->where('role', 'admin')->where('active', true)->count());
+    }
+
+    public function test_last_active_admin_cannot_be_removed_even_by_an_admin_who_is_not_active(): void
+    {
+        // The role gate keeps an inactive Admin out. Disable it to reach the last-Admin guard itself.
+        $inactive = User::factory()->create(['role' => 'admin', 'active' => false]);
+        $onlyActive = User::factory()->create(['role' => 'admin', 'active' => true]);
+
+        $this->actingAs($inactive)
+            ->withoutMiddleware(\App\Http\Middleware\EnsureRole::class)
+            ->patch("/settings/users/{$onlyActive->id}", [
+                'name' => $onlyActive->name,
+                'username' => $onlyActive->username,
+                'email' => $onlyActive->email,
+                'role' => 'user',
+                'active' => '0',
+                'password' => '',
+                'password_confirmation' => '',
+            ])
+            ->assertSessionHasErrors(['user' => 'At least one active Admin account must remain.']);
+
+        $this->assertTrue($onlyActive->fresh()->active);
+        $this->assertSame('admin', $onlyActive->fresh()->role);
+        $this->assertSame(1, User::query()->where('role', 'admin')->where('active', true)->count());
+    }
+
+    public function test_active_admin_count_never_drops_below_one(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'active' => true]);
+        $other = User::factory()->create(['role' => 'admin', 'active' => true]);
+
+        // Removing the second Admin is allowed: one active Admin is left.
+        $this->actingAs($admin)->patch("/settings/users/{$other->id}", [
+            'name' => $other->name,
+            'username' => $other->username,
+            'email' => $other->email,
+            'role' => 'user',
+            'active' => '0',
+            'password' => '',
+            'password_confirmation' => '',
+        ])->assertRedirect(route('settings.users.index'));
+
+        $this->assertSame(1, User::query()->where('role', 'admin')->where('active', true)->count());
+
+        // The only remaining Admin cannot then deactivate themselves.
+        $this->actingAs($admin)->patch("/settings/users/{$admin->id}", [
+            'name' => $admin->name,
+            'username' => $admin->username,
+            'email' => $admin->email,
+            'role' => 'admin',
+            'active' => '0',
+            'password' => '',
+            'password_confirmation' => '',
+        ])->assertSessionHasErrors('user');
+
+        $this->assertSame(1, User::query()->where('role', 'admin')->where('active', true)->count());
+        $this->assertTrue($admin->fresh()->active);
+    }
+
     public function test_username_is_normalized_before_uniqueness_validation(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

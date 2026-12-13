@@ -117,6 +117,6 @@ class ReportController extends Controller
                     ->orWhere('reported_by', 'like', "%{$v}%")
                     ->orWhere('other_description', 'like', "%{$v}%");
             }))
-            ->orderByDesc('opened_at');
+            ->orderByDesc('opened_at')->orderByDesc('id');
     }
 }
