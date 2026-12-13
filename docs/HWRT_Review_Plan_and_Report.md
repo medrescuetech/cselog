@@ -155,13 +155,13 @@ Now one class holds the limits, `app/Support/Mga50.php`: easting `0` to `999999.
 
 Tests added in `tests/Feature/CoordinateBoundsTest.php` (7 tests): out-of-range rejection for the entry easting, the entry northing, the POI, the map location and the settings marker; acceptance of values exactly on the limits; the location form's `min` and `max` attributes.
 
-**Site boundary:** a typed point must also lie inside an active `lease` area, which holds the site boundary from `lease-boundaries.geojson`. The rule is `app/Rules/OnSite.php`, and it asks `app/Support/SiteBoundary.php`. It runs on the entry form, the map location pin, the Settings location form, the quick-add POI, the Settings marker form and the CSV import.
+**Site boundary:** a typed point must also lie inside the site, which is the active `lease` areas (`lease-boundaries.geojson`) plus the active `boundary` areas (`project-development-envelope.geojson`). Both kinds are needed: 26 of the 26 emergency markers in the marker file fall outside the lease, and 21 of them fall inside the development envelope. The rule is `app/Rules/OnSite.php`, and it asks `app/Support/SiteBoundary.php`. It runs on the entry form, the map location pin, the Settings location form, the quick-add POI, the Settings marker form and the CSV import.
 
 `SiteBoundary` is registered as a scoped service, so it reads the lease areas once per request. The CSV import asks it for every row and does not query the table again.
 
 The Settings marker form checks on-site types only. `Landmark::OFF_SITE_TYPES` holds the types that can sit off site: `road_label`, `emergency`, `landmark` and `custom`. The first two come from the sitemap marker file: in `site-c-markers.geojson`, 8 of the 9 road labels and all 26 emergency markers (first aid kits, defibrillators, eyewash, LVR kits) fall outside the lease boundaries. The last two are free text labels, so the form cannot know where they belong. Every other type, including the quick-add POI types, must be inside the boundary. A marker that was saved outside the boundary earlier stays editable while its position does not change, so a rename or a deactivate is not refused. A move to a new spot outside the boundary is still refused. An off-site type that becomes an on-site type gets the check even when the marker does not move, so a road label cannot turn into an AED off site.
 
-**Known limit:** when no `lease` area is loaded, the boundary check passes, so a new install can log work before the map import. The demo dataset loads `zone` areas only, so the check does not apply to it.
+**Known limit:** when no `lease` and no `boundary` area is loaded, the boundary check passes, so a new install can log work before the map import. The demo dataset loads `zone` areas only, so the check does not apply to it.
 
 ### 8.3 F-03 — fixed, severity reassessed as Medium
 

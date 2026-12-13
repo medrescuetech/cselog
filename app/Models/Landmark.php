@@ -46,8 +46,9 @@ class Landmark extends Model
      * `road_label` and `emergency` come from the sitemap marker file: in
      * site-c-markers.geojson, 8 of the 9 road labels and all 26 emergency
      * markers (first aid kits, defibrillators, eyewash, LVR kits) fall outside
-     * the lease boundaries. `landmark` and `custom` are free text labels, so the
-     * form cannot know where they belong.
+     * the lease boundaries, and 5 emergency markers fall outside the development
+     * envelope too. `landmark` and `custom` are free text labels, so the form
+     * cannot know where they belong.
      */
     public const OFF_SITE_TYPES = ['road_label', 'emergency', 'landmark', 'custom'];
 

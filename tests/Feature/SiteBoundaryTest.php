@@ -33,6 +33,17 @@ class SiteBoundaryTest extends TestCase
         ]);
     }
 
+    /** A development envelope of 4 km by 4 km, around the test lease. */
+    private function envelope(): Area
+    {
+        return Area::create([
+            'kind' => 'boundary', 'name' => 'Development envelope', 'source' => 'test',
+            'geometry' => ['type' => 'Polygon', 'coordinates' => [[
+                [475000, 7717000], [479000, 7717000], [479000, 7721000], [475000, 7721000], [475000, 7717000],
+            ]]],
+        ]);
+    }
+
     /** A lease area of 1 km by 1 km, in metres on the MGA Zone 50 grid. */
     private function lease(): Area
     {
@@ -68,6 +79,17 @@ class SiteBoundaryTest extends TestCase
         $this->log(['easting' => 476500, 'northing' => 7718500])->assertSessionHasNoErrors();
 
         $this->assertSame($site->id, Entry::firstOrFail()->area_id);
+    }
+
+    public function test_point_inside_the_development_envelope_but_outside_the_lease_is_accepted(): void
+    {
+        $this->lease();
+        $this->envelope();
+
+        // 500 m east of the lease, inside the development envelope.
+        $this->log(['easting' => 477500, 'northing' => 7718500])->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Entry::count());
     }
 
     public function test_saved_location_outside_the_site_boundary_is_refused(): void
