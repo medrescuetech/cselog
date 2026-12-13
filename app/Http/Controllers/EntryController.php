@@ -324,7 +324,7 @@ class EntryController extends Controller
                 ->orWhere('other_description', 'like', "%{$v}%")
                 ->orWhere('permit_no', 'like', "%{$v}%")
                 ->orWhere('reported_by', 'like', "%{$v}%")))
-            ->orderByDesc('created_at');
+            ->orderByDesc('created_at')->orderByDesc('id');
     }
 
     private function serialise(Entry $e): array

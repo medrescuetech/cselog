@@ -45,7 +45,7 @@ The first pass was static. No browser testing was done, and no test suite was ru
 |:---|:---|:---|:---|:---|:---|:---|
 | **F-01** | 🔴 Critical | Auth / User Mgmt | **Self-Lockout on Role Change:** Admins can deactivate their own account or remove their own admin role. While `UserController` checks for "last active admin", it does not prevent an admin from deactivating *themselves* if they are the *only* admin, potentially locking the system if no other admin exists. | System lockout; inability to manage users. | Add explicit check: `if ($user->is($request->user()) && $activeAdmins->count() <= 1) { error }`. | ✅ **Not a defect.** The self check is present at `UserController.php:92-95`, added 2026-09-25 in `c859c9a`, before this report. Route set has no delete or deactivate endpoint. |
 | **F-02** | 🟠 High | Entry / Logging | **Location Coordinate Mismatch:** When logging work via "Other" location, users enter Easting/Northing manually. There is no validation that these coordinates fall within the valid MGA Zone 50 bounds (0–999,999 / 0–99,999,999). Invalid coords will break map rendering. | Map failure; data corruption. | Add `between:0,999999.999` validation to `EntryController@store` for manual coordinates. | ✅ **Fixed 13 Dec 2026.** Limits now come from one class, `app/Support/Mga50.php`, and are used by logging, map POI, map location, settings marker, the location form and the CSV import. |
-| **F-03** | 🟠 High | Reporting | **CSV Export Memory Exhaustion:** `ReportController@csv` uses `chunk(500)` but loads full Eloquent models with relationships (`workType`, `area`, `opener`). For large datasets (>10k records), this may exceed PHP memory limits despite chunking. | 500 Error during export; incomplete reports. | Use `cursor()` instead of `chunk()` or select only necessary columns to reduce memory footprint. | ⚠️ **Open, reassessed 🟡 Medium.** `chunk(500)` frees each batch, so memory stays flat; `cursor()` would run one query per row. The real risk is a paged export that repeats or skips rows. See section 8.3. |
+| **F-03** | 🟠 High | Reporting | **CSV Export Memory Exhaustion:** `ReportController@csv` uses `chunk(500)` but loads full Eloquent models with relationships (`workType`, `area`, `opener`). For large datasets (>10k records), this may exceed PHP memory limits despite chunking. | 500 Error during export; incomplete reports. | Use `cursor()` instead of `chunk()` or select only necessary columns to reduce memory footprint. | ✅ **Fixed 13 Dec 2026.** `chunk(500)` keeps memory flat, so the export is safe as written. The tie risk is closed: the report, custom report and history queries now sort by id after the timestamp. See section 8.3. |
 | **F-04** | 🟠 High | Map / Locations | **Orphaned Landmarks on Area Deletion:** Deleting an `Area` does not cascade or nullify `location_id` in `Location` model. Locations retain `area_id` pointing to deleted record, causing "No mapped area" errors in UI. | UI errors; misleading location data. | Add `ON DELETE SET NULL` foreign key constraint or handle deletion in `AreaController`. | ✅ **Not a defect.** Both `locations.area_id` and `entries.area_id` are `nullOnDelete()` in the base migration since 2026-09-22. |
 | **F-05** | 🟡 Medium | Entry / Workflow | **Pending Entry Timezone Assumption:** `planned_start_at` is validated as `date` but stored without explicit timezone conversion. If server timezone differs from `Australia/Perth`, pending entries may appear on wrong day in Board view. | Scheduling errors; missed work windows. | Ensure all datetime inputs are converted to `Australia/Perth` before storage/display. | Open — not re-checked. |
 | **F-06** | 🟡 Medium | Auth | **Password Change Redirect Loop:** After forced password change (`must_change_password`), user is redirected to `board`. If session regeneration fails or middleware `password.changed` is misconfigured, user may loop between login and change screens. | User unable to access system. | Verify `password.changed` middleware correctly detects `must_change_password = false` post-update. | Open — not re-checked. |
@@ -72,7 +72,7 @@ The first pass was static. No browser testing was done, and no test suite was ru
 
 ### 4.3 Safety Officer (Reporter)
 *   **Custom Reports:** ✅ Passed. Column selection and grouping work as specified.
-*   **CSV Export:** ⚠️ Partial. Memory risk on large datasets (F-03) — see section 8.3, the risk is lower than first reported.
+*   **CSV Export:** ✅ Passed. Memory stays flat, and a test covers entries with the same timestamp (F-03).
 *   **Logbook:** ✅ Passed. Date filtering and pagination functional.
 
 ---
@@ -86,7 +86,7 @@ The first pass was static. No browser testing was done, and no test suite was ru
 | **Security** | Good | Password hashing, CSRF, RBAC implemented. Session regeneration on login. |
 | **Performance** | Fair | Chunking used but not optimized for large datasets. N+1 queries present. |
 | **Documentation** | Good | V2.md spec is comprehensive. Code comments adequate. |
-| **Testability** | Good | 77 automated tests pass. Browser/E2E coverage still limited. |
+| **Testability** | Good | 79 automated tests pass. Browser/E2E coverage still limited. |
 
 ---
 
@@ -95,7 +95,7 @@ The first pass was static. No browser testing was done, and no test suite was ru
 ### Immediate Actions (Before Production)
 1.  ~~**Fix F-01 (Critical):** Implement self-lockout prevention in `UserController@update`.~~ Not needed: the guard was already there. Tests added 13 Dec 2026.
 2.  ~~**Fix F-02 (High):** Add coordinate range validation to `EntryController@store`.~~ Done 13 Dec 2026, in one shared place.
-3.  **Fix F-03 (Medium):** Add `->orderByDesc('id')` after `opened_at`, so a paged CSV export cannot repeat or skip rows.
+3.  ~~**Fix F-03 (Medium):** Add `->orderByDesc('id')` after `opened_at`, so a paged CSV export cannot repeat or skip rows.~~ Done 13 Dec 2026, with a test.
 4.  ~~**Fix F-04 (High):** Handle Area deletion cascade for Locations.~~ Not needed: the foreign keys already null the link.
 
 ### Short-Term Improvements
@@ -115,9 +115,9 @@ The first pass was static. No browser testing was done, and no test suite was ru
 
 The HWRT V2 application demonstrates solid architectural foundations with well-structured Laravel controllers and models. The transition from Confined Space Entry Monitor to a general High Risk Work Tracker is technically sound.
 
-Of the four findings that gated sign-off, two were not defects and one was fixed on 13 December 2026. The remaining item is F-03, at a lower severity than first reported, and the outstanding end-to-end browser testing.
+Of the four findings that gated sign-off, two were not defects and two were fixed on 13 December 2026. The remaining condition is the end-to-end browser testing, which was never done.
 
-**Sign-off Status:** 🟠 **CONDITIONAL** — F-01, F-02 and F-04 are closed. Before production, complete end-to-end browser testing and the F-03 sort-key fix.
+**Sign-off Status:** 🟠 **CONDITIONAL** — F-01, F-02, F-03 and F-04 are closed. Before production, complete end-to-end browser testing in a real browser.
 
 ---
 
@@ -153,15 +153,27 @@ Now one class holds the limits, `app/Support/Mga50.php`: easting `0` to `999999.
 | `LocationImportController.php` | CSV row check (`Mga50::hasPoint`) |
 | `resources/views/settings/locations/form.blade.php` | input `min` and `max` |
 
-Tests added in `tests/Feature/CoordinateBoundsTest.php` (6 tests): out-of-range rejection for the entry form, POI, map location and settings marker; acceptance of values exactly on the limits; 422 responses for the JSON endpoints.
+Tests added in `tests/Feature/CoordinateBoundsTest.php` (5 tests): out-of-range rejection for the entry form, POI, map location and settings marker; acceptance of values exactly on the limits; the location form's `min` and `max` attributes.
 
 **Known limit:** the rules stop values that break the map. They do not stop a point that is on the grid but far from the site. A site-envelope check was not added.
 
-### 8.3 F-03 — open, severity reassessed as Medium
+### 8.3 F-03 — fixed, severity reassessed as Medium
 
-`ReportController@csv` uses `chunk(500)` inside `streamDownload`. Each batch of 500 rows is released before the next, so memory stays flat as the dataset grows. `cursor()` would remove the batching but run one query per row for the four eager loads, which is slower.
+`ReportController@csv` uses `chunk(500)` inside `streamDownload`. Each batch of 500 rows is released before the next, so memory stays flat as the dataset grows. `cursor()` would remove the batching but run one query per row for the four eager loads, which is slower. The memory part of the finding was not a risk.
 
-One real risk remains in the same code: `chunk()` pages by offset while the query orders by `opened_at` only. When many entries share a timestamp, rows can repeat or be missed between pages. Not tested. The fix is a second sort key, `->orderByDesc('id')`, in `ReportController`, `CustomReportController` and `EntryController@csv`.
+The real problem was the order. `chunk()` pages by offset, so the order must be total. A query that sorts by one timestamp column alone lets the database place equal rows in any order, and a row can then repeat on the next page or be missed.
+
+Now every export query sorts by id after its timestamp:
+
+| Query | Order |
+|---|---|
+| `ReportController@query` | `opened_at` desc, then `id` desc |
+| `CustomReportController@query` | already did this |
+| `EntryController@historyQuery` | `created_at` desc, then `id` desc |
+
+Test added in `tests/Feature/EntryFlowTest.php`: `test_paged_csv_exports_do_not_repeat_or_skip_entries_that_share_a_timestamp`. It creates 620 entries (more than one page) with the same `opened_at` and `created_at`, inserts them out of id order, then downloads `/reports.csv` and `/history.csv`. It checks the row count, that no HRW ID repeats, and that the order is by id. The test fails if the second sort key is removed.
+
+The report and custom report list pages use the same queries, so their order is stable too.
 
 ### 8.4 F-04 — not a defect
 

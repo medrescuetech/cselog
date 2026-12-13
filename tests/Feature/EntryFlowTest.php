@@ -242,6 +242,47 @@ class EntryFlowTest extends TestCase
         $this->assertStringContainsString('GDP-9', $csv);
     }
 
+    public function test_paged_csv_exports_do_not_repeat_or_skip_entries_that_share_a_timestamp(): void
+    {
+        // 620 rows span more than one 500-row page of the export.
+        $stamp = Carbon::parse('2026-09-27 07:00:00', 'Australia/Perth');
+        // Insert out of id order, so only the second sort key gives a stable order.
+        foreach (range(1, 310) as $i) {
+            foreach ([621 - $i, $i] as $id) {
+                Entry::create([
+                    'id' => $id,
+                    'location_label' => 'Pit '.$id,
+                    'easting' => 476000, 'northing' => 7718000,
+                    'work_type_id' => $this->type->id,
+                    'status' => 'closed',
+                    'opened_at' => $stamp, 'closed_at' => $stamp,
+                    'opened_by' => $this->user->id,
+                    'created_at' => $stamp, 'updated_at' => $stamp,
+                ]);
+            }
+        }
+
+        $expected = array_map(
+            fn ($id) => 'HRW-'.str_pad((string) $id, 6, '0', STR_PAD_LEFT),
+            range(620, 1)
+        );
+
+        foreach (['/reports.csv', '/history.csv'] as $url) {
+            $refs = $this->exportHrwRefs($url);
+            $this->assertCount(620, $refs, $url.' skipped rows');
+            $this->assertCount(620, array_unique($refs), $url.' repeated rows');
+            $this->assertSame($expected, $refs, $url.' did not order equal timestamps by id');
+        }
+    }
+
+    private function exportHrwRefs(string $url): array
+    {
+        $csv = $this->actingAs($this->user)->get($url)->assertOk()->streamedContent();
+        $lines = array_values(array_filter(explode("\n", trim($csv))));
+
+        return array_map(fn ($line) => str_getcsv($line)[0], array_slice($lines, 1));
+    }
+
     public function test_layers_are_local_and_do_not_expose_arcgis_source_urls(): void
     {
         $r = $this->actingAs($this->user)->get('/api/layers')->assertOk();
