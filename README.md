@@ -113,6 +113,7 @@ cd ~/hwrt-test
 It backs up the test database to `storage/app/test-backups` (last ten copies), runs Composer,
 Migrations, the seeder, the map import and the caches, and exits maintenance mode on failure.
 The full cPanel setup is in [docs/14-test-server-cpanel.md](docs/14-test-server-cpanel.md).
+[scripts/README.md](scripts/README.md) lists every helper script and its guide.
 
 ### Option 2: cPanel Git Version Control (`.cpanel.yml`)
 

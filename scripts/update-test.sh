@@ -2,6 +2,7 @@
 # Direct update helper for the HWRT test server on cPanel.
 # Pulls the chosen branch, backs up the test database, then rebuilds the application.
 # It is simpler than scripts/update-hwrt.sh on purpose: test data is disposable.
+# Guide: docs/14-test-server-cpanel.md. Script index: scripts/README.md.
 #
 # Usage:
 #   ./scripts/update-test.sh                  # update the branch currently checked out
