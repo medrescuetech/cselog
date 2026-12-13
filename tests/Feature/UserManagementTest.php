@@ -14,6 +14,101 @@ class UserManagementTest extends TestCase
 
     private const BOOTSTRAP_PASSWORD = 'test-only-bootstrap-secret-2026!';
 
+    public function test_roles_have_three_increasing_tiers(): void
+    {
+        $this->assertSame(['user', 'supervisor', 'admin'], array_keys(User::ROLES));
+
+        $user = User::factory()->make(['role' => 'user']);
+        $supervisor = User::factory()->make(['role' => 'supervisor']);
+        $admin = User::factory()->make(['role' => 'admin']);
+
+        $this->assertTrue($user->atLeast('user'));
+        $this->assertFalse($user->atLeast('supervisor'));
+        $this->assertFalse($user->atLeast('admin'));
+
+        $this->assertTrue($supervisor->atLeast('user'));
+        $this->assertTrue($supervisor->atLeast('supervisor'));
+        $this->assertFalse($supervisor->atLeast('admin'));
+        $this->assertFalse($supervisor->isAdmin());
+
+        $this->assertTrue($admin->atLeast('supervisor'));
+        $this->assertTrue($admin->isAdmin());
+    }
+
+    public function test_supervisor_can_manage_settings_but_not_user_accounts(): void
+    {
+        $supervisor = User::factory()->create(['role' => 'supervisor', 'active' => true]);
+
+        $this->actingAs($supervisor)->get('/settings')->assertOk()->assertSee('High Risk Work Types')->assertSee('Diagnostics');
+        $this->actingAs($supervisor)->get('/settings/work-types')->assertOk();
+        $this->actingAs($supervisor)->get('/settings/locations')->assertOk();
+        $this->actingAs($supervisor)->get('/settings/landmarks')->assertOk();
+        $this->actingAs($supervisor)->get('/error')->assertOk();
+        $this->actingAs($supervisor)->get('/error/download')->assertNotFound();
+
+        $this->actingAs($supervisor)->get('/settings/users')->assertForbidden();
+        $this->actingAs($supervisor)->get('/settings/users/create')->assertForbidden();
+        $this->actingAs($supervisor)->post('/settings/users', [
+            'name' => 'Not Allowed',
+            'username' => 'not.allowed',
+            'email' => '',
+            'role' => 'admin',
+            'active' => '1',
+            'password' => 'StrongPassword123!',
+            'password_confirmation' => 'StrongPassword123!',
+        ])->assertForbidden();
+        $this->actingAs($supervisor)->post('/error/clear')->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['username' => 'not.allowed']);
+    }
+
+    public function test_user_cannot_reach_settings_or_diagnostics(): void
+    {
+        $user = User::factory()->create(['role' => 'user', 'active' => true]);
+
+        foreach (['/settings', '/settings/work-types', '/settings/locations', '/settings/landmarks', '/error'] as $uri) {
+            $this->actingAs($user)->get($uri)->assertForbidden();
+        }
+    }
+
+    public function test_settings_hides_user_management_from_a_supervisor(): void
+    {
+        $supervisor = User::factory()->create(['role' => 'supervisor']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($supervisor)->get('/settings')->assertOk()->assertDontSee('Create users, set User, Supervisor or Admin access');
+        $this->actingAs($admin)->get('/settings')->assertOk()->assertSee('Create users, set User, Supervisor or Admin access');
+    }
+
+    public function test_admin_can_create_a_supervisor_and_an_invalid_role_is_rejected(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post('/settings/users', [
+            'name' => 'Site Supervisor',
+            'username' => 'site.supervisor',
+            'email' => '',
+            'role' => 'supervisor',
+            'active' => '1',
+            'password' => 'StrongPassword123!',
+            'password_confirmation' => 'StrongPassword123!',
+        ])->assertRedirect(route('settings.users.index'));
+
+        $this->assertSame('supervisor', User::where('username', 'site.supervisor')->firstOrFail()->role);
+
+        $this->actingAs($admin)->post('/settings/users', [
+            'name' => 'Owner',
+            'username' => 'owner.account',
+            'email' => '',
+            'role' => 'owner',
+            'active' => '1',
+            'password' => 'StrongPassword123!',
+            'password_confirmation' => 'StrongPassword123!',
+        ])->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['username' => 'owner.account']);
+    }
+
     public function test_only_admin_can_access_user_settings(): void
     {
         $user = User::factory()->create(['role' => 'user']);

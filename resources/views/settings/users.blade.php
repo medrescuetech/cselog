@@ -27,6 +27,6 @@
       </tbody>
     </table>
   </div>
-  <p class="text-sm text-slate-400"><b>User</b>: board, map, logging, Logbook and Reports. <b>Admin</b>: User access plus Settings and diagnostics.</p>
+  <p class="text-sm text-slate-400"><b>User</b>: board, map, logging, Logbook and Reports. <b>Supervisor</b>: User access plus Settings and the error log. <b>Admin</b>: Supervisor access plus user accounts, roles and clearing the error log.</p>
 </div>
 @endsection

@@ -26,7 +26,14 @@ class User extends Authenticatable
         ];
     }
 
-    public const ROLES = ['user' => 0, 'admin' => 1];
+    /**
+     * Three access tiers. A higher tier includes every right of the tiers below it.
+     * user: board, map, log work, logbook, reports.
+     * supervisor: user rights plus settings (work types, tags, locations, map overlays,
+     * appearance, map refresh) and the diagnostics log.
+     * admin: supervisor rights plus user accounts, account roles and clearing the log.
+     */
+    public const ROLES = ['user' => 0, 'supervisor' => 1, 'admin' => 2];
 
     public function atLeast(string $role): bool
     {

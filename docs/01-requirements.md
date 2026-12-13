@@ -49,7 +49,7 @@ one is a thing to confirm.
 - F6.3 Full audit trail of create/edit/close, with actor and timestamp.
 
 ### F7 — Access
-- F7.1 Authenticated users, roles: Viewer / Logger / Supervisor / Admin. `[A]`
+- F7.1 Authenticated users, roles: User / Supervisor / Admin. `[A]`
 - F7.2 Mobile-first — the form and map must work one-handed on a phone.
 
 ## Non-functional

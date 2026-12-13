@@ -100,6 +100,20 @@ The `update-hwrt.sh` helper automatically:
 9. Optimizes application caches (`php artisan optimize`);
 10. Restores online status (`artisan up`).
 
+### Updating the test server
+
+A separate test site (`test.<domain>`) pulls one branch with its own script:
+
+```bash
+cd ~/hwrt-test
+./scripts/update-test.sh                          # update the checked-out branch
+./scripts/update-test.sh --branch <branch-name>   # switch to a branch and update it
+```
+
+It backs up the test database to `storage/app/test-backups` (last ten copies), runs Composer,
+Migrations, the seeder, the map import and the caches, and exits maintenance mode on failure.
+The full cPanel setup is in [docs/14-test-server-cpanel.md](docs/14-test-server-cpanel.md).
+
 ### Option 2: cPanel Git Version Control (`.cpanel.yml`)
 
 When using cPanel's Git interface without direct SSH shell access:

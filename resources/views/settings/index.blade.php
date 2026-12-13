@@ -9,10 +9,12 @@
   </div>
 
   <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-    <a href="{{ route('settings.users.index') }}" class="rounded-xl border border-slate-700 bg-slate-800/70 p-5 hover:bg-slate-800">
-      <div class="text-lg font-semibold">Users</div>
-      <p class="text-sm text-slate-400 mt-1">Create users, change User/Admin access, deactivate accounts and reset passwords.</p>
-    </a>
+    @if (auth()->user()?->isAdmin())
+      <a href="{{ route('settings.users.index') }}" class="rounded-xl border border-slate-700 bg-slate-800/70 p-5 hover:bg-slate-800">
+        <div class="text-lg font-semibold">Users</div>
+        <p class="text-sm text-slate-400 mt-1">Create users, set User, Supervisor or Admin access, deactivate accounts and reset passwords.</p>
+      </a>
+    @endif
 
     <a href="{{ route('settings.work-types.index') }}" class="rounded-xl border border-slate-700 bg-slate-800/70 p-5 hover:bg-slate-800">
       <div class="text-lg font-semibold">High Risk Work Types</div>

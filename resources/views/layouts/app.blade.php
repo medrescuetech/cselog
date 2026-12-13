@@ -58,7 +58,7 @@ html[data-theme="light"] .leaflet-popup-tip{background:#fff!important;color:#0f1
       <a href="{{ route($r) }}" class="px-3 py-2 rounded {{ request()->routeIs($r) ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800' }}">{{ $label }}</a>
     @endforeach
 
-    @if (auth()->user()?->isAdmin())
+    @if (auth()->user()?->atLeast('supervisor'))
       <a href="{{ route('settings.index') }}" class="px-3 py-2 rounded {{ request()->routeIs('settings.*') || request()->routeIs('errors.*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800' }}">Settings</a>
     @endif
 

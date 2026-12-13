@@ -2,6 +2,8 @@
 
 This is the V2 SSH deployment route. The application lives outside the web root and the domain's document root points at its `public/` directory. Do not copy the Laravel root into `public_html`.
 
+For a separate test site with its own database and a one-command update, see [the test server guide](14-test-server-cpanel.md). That process is not used for the live site.
+
 ## Known review environment, to verify again
 
 The last documented review checkout is `/home/akgmxkpo/csem-review` and the host had PHP 8.3, Composer at `~/bin/composer`, SQLite and PDO MySQL. Those facts do **not** prove that `dev.akgmed.org` serves that checkout today. Confirm with cPanel Domains and SSH before updating anything:

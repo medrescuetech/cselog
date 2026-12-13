@@ -163,7 +163,7 @@ CREATE TABLE entry_events (              -- immutable audit trail
 );
 
 -- users / roles: Laravel default users table + a `role` column
--- (viewer | logger | supervisor | admin)
+-- (user | supervisor | admin)
 ```
 
 ## Derived / computed

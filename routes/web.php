@@ -62,15 +62,18 @@ Route::middleware(['auth', 'password.changed', 'role:user'])->group(function () 
     Route::post('/api/client-errors', [ErrorLogController::class, 'client'])->name('api.client-errors');
 });
 
+// Admin: account management only. Everything else in Settings is open to a Supervisor.
 Route::middleware(['auth', 'password.changed', 'role:admin'])->group(function () {
-    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
-    Route::post('/settings/appearance', [SettingsController::class, 'appearance'])->name('settings.appearance');
-
     Route::get('/settings/users', [UserController::class, 'index'])->name('settings.users.index');
     Route::get('/settings/users/create', [UserController::class, 'create'])->name('settings.users.create');
     Route::post('/settings/users', [UserController::class, 'store'])->name('settings.users.store');
     Route::get('/settings/users/{user}/edit', [UserController::class, 'edit'])->name('settings.users.edit');
     Route::patch('/settings/users/{user}', [UserController::class, 'update'])->name('settings.users.update');
+});
+
+Route::middleware(['auth', 'password.changed', 'role:supervisor'])->group(function () {
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::post('/settings/appearance', [SettingsController::class, 'appearance'])->name('settings.appearance');
 
     Route::get('/settings/work-types', [WorkTypeController::class, 'index'])->name('settings.work-types.index');
     Route::post('/settings/work-types', [WorkTypeController::class, 'store'])->name('settings.work-types.store');
@@ -105,5 +108,8 @@ Route::middleware(['auth', 'password.changed', 'role:admin'])->group(function ()
 
     Route::get('/error', [ErrorLogController::class, 'index'])->name('errors.index');
     Route::get('/error/download', [ErrorLogController::class, 'download'])->name('errors.download');
+});
+
+Route::middleware(['auth', 'password.changed', 'role:admin'])->group(function () {
     Route::post('/error/clear', [ErrorLogController::class, 'clear'])->name('errors.clear');
 });

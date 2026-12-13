@@ -25,7 +25,7 @@
   <label>plan <input id="planop" type="range" min="0" max="1" step="0.05" value="1" class="align-middle w-28"></label>
   <label>pin <input id="pinsize" type="range" min="14" max="42" step="1" value="24" class="align-middle w-20"></label>
   <button id="reset-view" type="button" class="rounded bg-slate-700 hover:bg-slate-600 px-2 py-1">Reset view</button>
-  @if (auth()->user()?->isAdmin())
+  @if (auth()->user()?->atLeast('supervisor'))
     <button id="save-view" type="button" class="rounded bg-sky-700 hover:bg-sky-600 px-2 py-1">Save site view</button>
   @endif
   <span id="count" class="ml-2 font-semibold"></span>
