@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Landmark;
 use App\Models\MapSector;
+use App\Support\Mga50;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -67,8 +68,8 @@ class LandmarkSettingsController extends Controller
             'category' => 'nullable|string|max:60',
             'marker_type' => ['required', Rule::in(array_keys(Landmark::MARKER_TYPES))],
             'colour' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'easting' => 'required|numeric',
-            'northing' => 'required|numeric',
+            'easting' => Mga50::easting(),
+            'northing' => Mga50::northing(),
             'active' => 'required|boolean',
             'label_visible' => 'required|boolean',
             'rotation_deg' => 'nullable|integer|between:-180,180',

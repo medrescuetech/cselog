@@ -224,8 +224,8 @@ class EntryFlowTest extends TestCase
         $this->actingAs($this->user)->post('/log', [
             'work_type_id' => $this->type->id,
             'location_label' => 'B',
-            'easting' => 1,
-            'northing' => 1,
+            'easting' => 476600,
+            'northing' => 7718600,
         ]);
 
         $this->actingAs($this->user)->get('/history?q=GDP-9')->assertOk()->assertSee('A');

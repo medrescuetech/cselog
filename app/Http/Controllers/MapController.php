@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Landmark;
 use App\Models\MapSector;
 use App\Models\Setting;
+use App\Support\Mga50;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
@@ -53,8 +54,8 @@ class MapController extends Controller
                     ->where(fn ($q) => $q->where('marker_type', $request->input('marker_type'))),
             ],
             'marker_type' => ['required', Rule::in(array_keys(Landmark::POI_TYPES))],
-            'easting' => 'required|numeric',
-            'northing' => 'required|numeric',
+            'easting' => Mga50::easting(),
+            'northing' => Mga50::northing(),
         ]);
 
         $lm = Landmark::create([

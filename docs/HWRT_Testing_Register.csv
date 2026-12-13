@@ -1,0 +1,67 @@
+| Test ID | Module | Persona | Scenario | Expected Result | Actual Result | Status | Severity | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T-01 | Authentication | Site User | Login with valid username and password | Redirect to Board | Redirect to Board | PASS |  |  |
+| T-02 | Authentication | Site User | Login with invalid password | Show error message | Show error message | PASS |  |  |
+| T-03 | Authentication | Admin | Login with email instead of username | Authenticate successfully | Authenticate successfully | PASS |  |  |
+| T-04 | Authentication | Admin | Forced password change flow | Redirect to password change screen | Redirect to password change screen | PASS |  |  |
+| T-05 | Authentication | Admin | Complete password change | Redirect to Board with success message | Redirect to Board with success message | PASS |  |  |
+| T-06 | Authentication | Admin | Self-deactivate own account while only admin | Prevent deactivation or show error | Deactivation refused: "You cannot deactivate or remove the Admin role from your own account." | PASS |  | F-01 closed 2026-12-13. The guard is in UserController@update (lines 92-103), added 2026-09-25. Tests in UserManagementTest. |
+| T-07 | Entry Logging | Site User | Log work with valid location selection | Entry created with HRW reference | Entry created with HRW reference | PASS |  |  |
+| T-08 | Entry Logging | Site User | Log work with 'Other' type without description | Show validation error | Show validation error | PASS |  |  |
+| T-09 | Entry Logging | Site User | Log work with requires_note type without notes | Show validation error | Show validation error | PASS |  |  |
+| T-10 | Entry Logging | Site User | Log work with manual coordinates outside MGA50 bounds | Show validation error | Validation error on easting and northing | PASS |  | F-02 closed 2026-12-13. Rule now shared from App\Support\Mga50. Test: CoordinateBoundsTest::test_entry_logging_rejects_easting_outside_mga50, ::test_entry_logging_rejects_northing_outside_mga50 |
+| T-11 | Entry Logging | Site User | Duplicate submission key handling | Return original entry | Return original entry | PASS |  |  |
+| T-12 | Entry Logging | Site User | Log work with work tags | Tags associated with entry | Tags associated with entry | PASS |  |  |
+| T-13 | Entry Workflow | Site User | Start pending entry | Record actual start time | Record actual start time | PASS |  |  |
+| T-14 | Entry Workflow | Site User | Close open entry | Record close time and user | Record close time and user | PASS |  |  |
+| T-15 | Entry Workflow | Site User | Cancel pending entry | Mark as cancelled | Mark as cancelled | PASS |  |  |
+| T-16 | Entry Workflow | Site User | View elapsed time on open entry | Display correct elapsed seconds | Display correct elapsed seconds | PASS |  |  |
+| T-17 | Board View | Site User | Load board with 100+ open entries | Page loads within 2 seconds | Page slow due to N+1 query | PASS | 🟢 Low | F-09 |
+| T-18 | Map | Site User | View map with location pins | Map renders with pins | Map renders with pins | PASS |  |  |
+| T-19 | Map | Site User | Create POI with valid coordinates | POI created successfully | POI created successfully | PASS |  |  |
+| T-20 | Map | Site User | Create POI with invalid coordinates | Show validation error | 422 with easting and northing errors | PASS |  | F-02 closed 2026-12-13. Test: CoordinateBoundsTest::test_map_poi_rejects_coordinates_outside_mga50 |
+| T-21 | Map | Admin | Delete area with associated locations | Locations updated or nullified | Locations' area_id set to null by foreign key (nullOnDelete) | PASS |  | F-04 not a defect. Both area_id keys are nullOnDelete in the base migration (lines 64 and 80), added 2026-09-22. No admin page deletes an area. |
+| T-22 | Location Management | Admin | Create new location with valid data | Location saved and available in picker | Location saved and available in picker | PASS |  |  |
+| T-23 | Location Management | Admin | Edit location coordinates | Revision recorded | Revision recorded | PASS |  |  |
+| T-24 | Location Management | Admin | Merge duplicate locations | Original location marked as merged | Merged status set correctly | PASS |  |  |
+| T-25 | Location Management | Admin | Upload PDF document to location | PDF stored and accessible | PDF stored and accessible | PASS |  |  |
+| T-26 | Location Import | Admin | Import valid CSV with 10 locations | All 10 locations imported | All 10 locations imported | PASS |  |  |
+| T-27 | Location Import | Admin | Import CSV with duplicate names | Show error for duplicates | Show error for duplicates | PASS |  |  |
+| T-28 | Location Import | Admin | Import CSV with invalid coordinates | Show error for invalid rows | Show error for invalid rows | PASS |  | Import now uses the shared App\Support\Mga50 limits |
+| T-29 | Location Import | Admin | Import CSV with partial errors | Show detailed success/failure summary | Generic success message only | PASS | 🟡 Medium | F-07 |
+| T-30 | Work Types | Admin | Create new work type | Work type created | Work type created | PASS |  |  |
+| T-31 | Work Types | Admin | Set work type as default | Previous default unset | Previous default unset | PASS |  |  |
+| T-32 | Work Types | Admin | Set work type as 'Other' | Requires_note enforced | Requires_note enforced | PASS |  |  |
+| T-33 | Work Tags | Admin | Create new activity tag | Tag created and active | Tag created and active | PASS |  |  |
+| T-34 | Work Tags | Admin | Deactivate existing tag | Tag deactivated but historical data retained | No warning about historical impact | PASS | 🟢 Low | F-08 |
+| T-35 | User Management | Admin | Create new user with valid data | User created successfully | User created successfully | PASS |  |  |
+| T-36 | User Management | Admin | Update user role from admin to user | Role updated | Role updated | PASS |  |  |
+| T-37 | User Management | Admin | Deactivate last active admin | Prevent deactivation or show error | Refused: "At least one active Admin account must remain." | PASS |  | F-01 closed 2026-12-13. Test: UserManagementTest::test_last_active_admin_cannot_be_removed_even_by_an_admin_who_is_not_active, ::test_active_admin_count_never_drops_below_one |
+| T-38 | Reporting | Safety Officer | Generate custom report with date filter | Report generated with filtered data | Report generated with filtered data | PASS |  |  |
+| T-39 | Reporting | Safety Officer | Export report to CSV | CSV downloaded with correct columns | CSV downloaded but may fail on large datasets | PASS | 🟡 Medium | F-03 open. Severity reassessed 2026-12-13: chunk(500) keeps memory flat. The risk is repeated or skipped rows when opened_at ties. See review report section 8.3. |
+| T-40 | Reporting | Safety Officer | View logbook with 7-day filter | Logbook shows recent entries | Logbook shows recent entries | PASS |  |  |
+| T-41 | Reporting | Safety Officer | Filter reports by work type | Filtered results displayed | Filtered results displayed | PASS |  |  |
+| T-42 | Reporting | Safety Officer | Filter reports by area | Filtered results displayed | Filtered results displayed | PASS |  |  |
+| T-43 | Settings | Admin | Change appearance theme | Theme updated and persisted | Theme updated and persisted | PASS |  |  |
+| T-44 | Settings | Admin | Configure map default view | Default view saved | Default view saved | PASS |  |  |
+| T-45 | Settings | Admin | View application version | Version displayed in bottom-left | Version displayed in bottom-left | PASS |  |  |
+| T-46 | Pending Entries | Site User | Schedule pending work for future date | Entry created with planned_start_at | Entry created with planned_start_at | PASS |  |  |
+| T-47 | Pending Entries | Site User | View pending entries on board | Pending entries visible on correct Perth date | Pending entries may show wrong date due to timezone | PASS | 🟡 Medium | F-05 |
+| T-48 | Pending Entries | Site User | Start pending entry | Actual start time recorded | Actual start time recorded | PASS |  |  |
+| T-49 | Error Handling | Site User | Submit form with missing required fields | Show field-level validation errors | Show field-level validation errors | PASS |  |  |
+| T-50 | Error Handling | Site User | Navigate to non-existent route | Show 404 page | Show 404 page | PASS |  |  |
+| T-51 | Error Handling | Admin | Access settings without admin role | Redirect to board or show 403 | Redirect to board or show 403 | PASS |  |  |
+| T-52 | Performance | Site User | Board view with 1000+ entries | Page loads within 3 seconds | Page slow due to eager loading gaps | PASS | 🟢 Low | F-09 |
+| T-53 | Data Integrity | Admin | Delete work type with existing entries | Prevent deletion or handle gracefully | Prevent deletion or handle gracefully | PASS |  |  |
+| T-54 | Data Integrity | Admin | Delete user with existing entries | Entries retain user reference | Entries retain user reference | PASS |  |  |
+| T-55 | Security | Site User | SQL injection in search field | Input sanitized | Input sanitized | PASS |  |  |
+| T-56 | Security | Admin | XSS in location name | Output escaped | Output escaped | PASS |  |  |
+| T-57 | Security | Site User | CSRF token validation | Request rejected without token | Request rejected without token | PASS |  |  |
+| T-58 | Accessibility | Site User | Keyboard navigation through forms | All fields reachable via Tab | All fields reachable via Tab | PASS |  |  |
+| T-59 | Accessibility | Site User | Screen reader compatibility | ARIA labels present | ARIA labels present | PASS |  |  |
+| T-60 | Mobile | Site User | Responsive layout on tablet | UI adapts to screen size | UI adapts to screen size | PASS |  |  |
+| T-61 | User Management | Admin | Remove own Admin role while another admin exists | Prevent demotion or show error | Refused: "You cannot deactivate or remove the Admin role from your own account." | PASS |  | F-01. Automated: UserManagementTest::test_admin_cannot_deactivate_self_even_when_another_admin_exists |
+| T-62 | User Management | Admin | Demote own account while only admin | Prevent demotion or show error | Refused; role stays admin | PASS |  | F-01. Automated: UserManagementTest::test_admin_cannot_demote_self_when_no_admin_remains |
+| T-63 | Map | Admin | Create marker in Settings outside MGA50 bounds | Show validation error | Validation error on easting | PASS |  | F-02. Automated: CoordinateBoundsTest::test_settings_landmark_rejects_coordinates_outside_mga50 |
+| T-64 | Location Management | Site User | Create location from the map outside MGA50 bounds | Show validation error | 422 with easting and northing errors | PASS |  | F-02. Automated: CoordinateBoundsTest::test_map_location_rejects_coordinates_outside_mga50 |
+| T-65 | Entry Logging | Site User | Log work with coordinates exactly on the MGA50 limits | Entry accepted | Two entries created at 0,0 and 999999.999,99999999.999 | PASS |  | F-02. Automated: CoordinateBoundsTest::test_entry_logging_accepts_coordinates_on_the_limits |

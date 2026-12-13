@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Area;
 use App\Models\Location;
+use App\Support\Mga50;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -106,7 +107,7 @@ class LocationImportController extends Controller
             if ($name === '' || mb_strlen($row['name']) > 160 || mb_strlen($row['code']) > 60 || mb_strlen($row['aliases']) > 500) {
                 $row['error'] = 'Name required, or name/code/aliases too long.';
             } elseif ($row['epsg'] !== '28350' || ! is_numeric($e) || ! is_numeric($n)
-                || (float) $e < 0 || (float) $e > 999999.999 || (float) $n < 0 || (float) $n > 99999999.999) {
+                || ! Mga50::contains((float) $e, (float) $n)) {
                 $row['error'] = 'Expected numeric MGA Zone 50 coordinates and epsg 28350.';
             } elseif (isset($seenNames[$name]) || ($code !== '' && isset($seenCodes[$code]))
                 || Location::whereRaw('LOWER(name) = ?', [$name])->exists()

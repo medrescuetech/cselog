@@ -1,3 +1,4 @@
+@use('App\Support\Mga50')
 @extends('layouts.app')
 @section('title', $location ? 'Edit location' : 'Add location')
 @push('head')
@@ -15,8 +16,8 @@
     <div class="grid gap-4 md:grid-cols-2">
       <label><span class="block text-sm mb-1">Name</span><input name="name" value="{{ old('name', $location?->name) }}" maxlength="160" required class="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2"></label>
       <label><span class="block text-sm mb-1">Short code (optional)</span><input name="code" value="{{ old('code', $location?->code) }}" maxlength="60" class="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2"></label>
-      <label><span class="block text-sm mb-1">Easting</span><input id="loc-easting" type="number" step="0.001" min="0" max="999999.999" name="easting" value="{{ old('easting', $location?->easting) }}" required class="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2"></label>
-      <label><span class="block text-sm mb-1">Northing</span><input id="loc-northing" type="number" step="0.001" min="0" max="99999999.999" name="northing" value="{{ old('northing', $location?->northing) }}" required class="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2"></label>
+      <label><span class="block text-sm mb-1">Easting</span><input id="loc-easting" type="number" step="0.001" min="{{ Mga50::EASTING_MIN }}" max="{{ Mga50::EASTING_MAX }}" name="easting" value="{{ old('easting', $location?->easting) }}" required class="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2"></label>
+      <label><span class="block text-sm mb-1">Northing</span><input id="loc-northing" type="number" step="0.001" min="{{ Mga50::NORTHING_MIN }}" max="{{ Mga50::NORTHING_MAX }}" name="northing" value="{{ old('northing', $location?->northing) }}" required class="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2"></label>
     </div>
     <label class="block"><span class="block text-sm mb-1">Other names / aliases (comma or line separated)</span><textarea name="aliases_text" rows="2" maxlength="500" class="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2">{{ old('aliases_text', implode(', ', $location?->aliases ?? [])) }}</textarea></label>
     <p class="text-xs text-slate-400">Area is determined from the saved pin. Nearby saved locations are shown below to help avoid duplicates.</p>
