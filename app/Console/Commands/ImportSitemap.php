@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Area;
 use App\Models\Landmark;
+use App\Models\Location;
 use App\Models\MapSector;
 use App\Support\Geo;
 use Illuminate\Console\Command;
@@ -106,7 +107,7 @@ class ImportSitemap extends Command
             $collections[$file] = [$fc, $kind, $colour, $landmarks];
         }
 
-        [$nAreas, $nLm] = DB::transaction(function () use ($collections): array {
+        [$nAreas, $nLm, $nLinked] = DB::transaction(function () use ($collections): array {
             $nAreas = $nLm = 0;
             foreach ($collections as $file => [$fc, $kind, $colour, $landmarks]) {
                 // Road layers are imported wholesale — drop stale rows from previous sources
@@ -137,14 +138,64 @@ class ImportSitemap extends Command
                 }
             }
 
-            return [$nAreas, $nLm];
+            return [$nAreas, $nLm, $this->relinkLocations()];
         });
 
         [$nSectors, $nMarkers] = $this->importOverlays($dir);
 
-        $this->info("areas: {$nAreas}, landmarks: {$nLm}, sectors: {$nSectors}, markers: {$nMarkers}");
+        $this->info("areas: {$nAreas}, landmarks: {$nLm}, sectors: {$nSectors}, markers: {$nMarkers}, location area links: {$nLinked}");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Set `locations.area_id` again from the areas now in the table.
+     *
+     * Road areas are deleted and re-created, so their IDs change. The foreign key
+     * is `nullOnDelete`, which clears the link, and nothing else puts it back. This
+     * pass reads the areas once, then walks the locations in batches, so a large
+     * catalogue does not cost one query per location. Entries keep the area they
+     * were logged in; only the catalogue link is rewritten.
+     *
+     * @return int number of locations whose link changed
+     */
+    private function relinkLocations(): int
+    {
+        $areas = Area::where('active', true)->get()
+            ->map(fn (Area $area) => ['area' => $area, 'size' => Geo::area($area->geometry)])
+            ->all();
+        $changed = 0;
+
+        Location::query()
+            ->whereNotNull('easting')
+            ->whereNotNull('northing')
+            ->orderBy('id')
+            ->chunkById(500, function ($locations) use ($areas, &$changed) {
+                foreach ($locations as $location) {
+                    $areaId = $this->smallestAreaAt($areas, (float) $location->easting, (float) $location->northing)?->id;
+                    if ($location->area_id !== $areaId) {
+                        Location::whereKey($location->id)->update(['area_id' => $areaId]);
+                        $changed++;
+                    }
+                }
+            });
+
+        return $changed;
+    }
+
+    /** The same rule as Area::containing(), run against an area list already in memory. */
+    private function smallestAreaAt(array $areas, float $e, float $n): ?Area
+    {
+        $best = null;
+        $bestSize = INF;
+        foreach ($areas as $entry) {
+            if ($entry['size'] < $bestSize && Geo::contains($entry['area']->geometry, $e, $n)) {
+                $best = $entry['area'];
+                $bestSize = $entry['size'];
+            }
+        }
+
+        return $best;
     }
 
     /** Optional overlay files: GA polygons -> map_sectors; marker points -> landmarks. */

@@ -153,7 +153,7 @@ Now one class holds the limits, `app/Support/Mga50.php`: easting `0` to `999999.
 | `LocationImportController.php` | CSV row check (`Mga50::hasPoint`) |
 | `resources/views/settings/locations/form.blade.php` | input `min` and `max` |
 
-Tests added in `tests/Feature/CoordinateBoundsTest.php` (5 tests): out-of-range rejection for the entry form, POI, map location and settings marker; acceptance of values exactly on the limits; the location form's `min` and `max` attributes.
+Tests added in `tests/Feature/CoordinateBoundsTest.php` (7 tests): out-of-range rejection for the entry easting, the entry northing, the POI, the map location and the settings marker; acceptance of values exactly on the limits; the location form's `min` and `max` attributes.
 
 **Site boundary:** a typed point must also lie inside an active `lease` area, which holds the site boundary from `lease-boundaries.geojson`. The rule is `app/Rules/OnSite.php`, and it asks `app/Support/SiteBoundary.php`. It runs on the entry form, the map location pin, the Settings location form, the quick-add POI, the Settings marker form and the CSV import.
 
@@ -190,11 +190,13 @@ The report and custom report list pages use the same queries, so their order is 
 
 Foreign keys are enforced by default (`config/database.php:40`, `DB_FOREIGN_KEYS` defaults to true). No admin page deletes an area; only `sitemap:import` and the demo reset do.
 
-**Related side effect, not tested:** `sitemap:import` deletes areas by kind (`ImportSitemap.php:115`) and re-creates them with new IDs. The null rule then clears `locations.area_id`, and nothing recomputes it after the import. An ArcGIS area refresh can leave existing locations with no area link. This is a different problem from F-04, and it needs a run with a real sitemap package to confirm.
+**Related side effect — fixed 2026-12-13:** `sitemap:import` deletes the `road` and `road_design` areas (`ImportSitemap.php:115`) and re-creates them with new IDs. The null rule then cleared `locations.area_id`, and nothing put it back. The command now calls `relinkLocations()` in the same transaction, after the areas are written. It reads the active areas once, then walks the locations in batches of 500 and sets `area_id` to the smallest area that holds the point, which is the same rule as `Area::containing()`. Entries keep the area they were logged in.
+
+`tests/Feature/SitemapImportTest.php` has two tests: a road refresh moves the location link to the new area ID, and a point outside every area gets a null link. Both run the real command on a temporary sitemap folder.
 
 ### 8.5 How the checks were run
 
-PHP 8.3.32 and Composer 2.11.4, SQLite in memory (`phpunit.xml`). `php artisan test`: **77 passed, 654 assertions**. Browser and Playwright tests were not run.
+PHP 8.3.32 and Composer 2.11.4, SQLite in memory (`phpunit.xml`). `php artisan test`: **93 passed, 711 assertions** (run 2026-12-13). Browser and Playwright tests were not run.
 
 ---
 
