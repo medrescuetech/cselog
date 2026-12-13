@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Area;
 use App\Models\Location;
 use App\Support\Mga50;
+use App\Support\SiteBoundary;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -95,6 +96,7 @@ class LocationImportController extends Controller
         $seenNames = [];
         $seenCodes = [];
         $seenPins = [];
+        $site = app(SiteBoundary::class);
         foreach ($rows as &$row) {
             $row = array_intersect_key($row, array_flip(['name', 'code', 'easting', 'northing', 'epsg', 'aliases']))
                 + ['name' => '', 'code' => '', 'easting' => '', 'northing' => '', 'epsg' => '', 'aliases' => ''];
@@ -109,7 +111,7 @@ class LocationImportController extends Controller
             } elseif ($row['epsg'] !== '28350' || ! is_numeric($e) || ! is_numeric($n)
                 || ! Mga50::contains((float) $e, (float) $n)) {
                 $row['error'] = 'Expected numeric MGA Zone 50 coordinates and epsg 28350.';
-            } elseif (! Area::coversSite((float) $e, (float) $n)) {
+            } elseif (! $site->contains((float) $e, (float) $n)) {
                 $row['error'] = 'Coordinate is outside the site boundary.';
             } elseif (isset($seenNames[$name]) || ($code !== '' && isset($seenCodes[$code]))
                 || Location::whereRaw('LOWER(name) = ?', [$name])->exists()

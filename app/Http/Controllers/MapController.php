@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Landmark;
 use App\Models\MapSector;
 use App\Models\Setting;
+use App\Rules\OnSite;
 use App\Support\Mga50;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -54,7 +55,7 @@ class MapController extends Controller
                     ->where(fn ($q) => $q->where('marker_type', $request->input('marker_type'))),
             ],
             'marker_type' => ['required', Rule::in(array_keys(Landmark::POI_TYPES))],
-            'easting' => Mga50::easting(),
+            'easting' => [...Mga50::eastingRules(), new OnSite()],
             'northing' => Mga50::northing(),
         ]);
 

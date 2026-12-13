@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Area;
 use App\Models\Entry;
+use App\Models\Landmark;
 use App\Models\Location;
 use App\Models\User;
 use App\Models\WorkType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -96,6 +98,37 @@ class SiteBoundaryTest extends TestCase
         $this->assertSame($site->id, Location::where('name', 'Near tank')->firstOrFail()->area_id);
     }
 
+    public function test_quick_add_poi_outside_the_site_boundary_is_refused(): void
+    {
+        $this->lease();
+
+        $this->actingAs($this->user)
+            ->postJson('/api/landmarks', [
+                'name' => 'Far AED', 'marker_type' => 'aed', 'easting' => 400000, 'northing' => 7700000,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('easting');
+
+        $this->assertSame(0, Landmark::count());
+    }
+
+    public function test_settings_marker_outside_the_site_boundary_is_refused(): void
+    {
+        $this->lease();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $marker = [
+            'name' => 'Far AED', 'marker_type' => 'aed', 'colour' => '#dc2626',
+            'easting' => 476100, 'northing' => 7718100, 'active' => 1, 'label_visible' => 1,
+        ];
+
+        $this->actingAs($admin)->post('/settings/landmarks', ['easting' => 400000] + $marker)
+            ->assertSessionHasErrors('easting');
+        $this->assertSame(0, Landmark::count());
+
+        $this->actingAs($admin)->post('/settings/landmarks', $marker)->assertSessionHasNoErrors();
+        $this->assertSame(1, Landmark::count());
+    }
+
     public function test_csv_import_flags_a_row_outside_the_site_boundary(): void
     {
         Storage::fake('local');
@@ -110,6 +143,27 @@ class SiteBoundaryTest extends TestCase
         ])->assertOk()->assertSee('Coordinate is outside the site boundary.');
 
         $this->assertSame(0, Location::count());
+    }
+
+    public function test_csv_import_loads_the_site_boundary_once(): void
+    {
+        Storage::fake('local');
+        $this->lease();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $csv = "name,code,easting,northing,epsg,aliases\n"
+            ."Tank a,A-1,476100,7718100,28350,\n"
+            ."Tank b,B-1,476200,7718200,28350,\n"
+            ."Tank c,C-1,476300,7718300,28350,\n";
+
+        DB::enableQueryLog();
+        $this->actingAs($admin)->post('/settings/locations/import/preview', [
+            'file' => UploadedFile::fake()->createWithContent('locations.csv', $csv),
+        ])->assertOk();
+        $boundaryQueries = collect(DB::getQueryLog())
+            ->filter(fn ($query) => str_contains($query['query'], 'from "areas"'));
+        DB::disableQueryLog();
+
+        $this->assertCount(1, $boundaryQueries, 'The site boundary loaded more than once for three rows.');
     }
 
     public function test_points_are_not_checked_when_no_site_boundary_is_loaded(): void

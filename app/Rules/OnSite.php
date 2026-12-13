@@ -2,7 +2,7 @@
 
 namespace App\Rules;
 
-use App\Models\Area;
+use App\Support\SiteBoundary;
 use Closure;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -34,7 +34,7 @@ final class OnSite implements DataAwareRule, ValidationRule
             return;
         }
 
-        if (! Area::coversSite((float) $value, (float) $northing)) {
+        if (! app(SiteBoundary::class)->contains((float) $value, (float) $northing)) {
             $fail('The coordinates are outside the site boundary.');
         }
     }
