@@ -159,6 +159,8 @@ Tests added in `tests/Feature/CoordinateBoundsTest.php` (5 tests): out-of-range 
 
 `SiteBoundary` is registered as a scoped service, so it reads the lease areas once per request. The CSV import asks it for every row and does not query the table again.
 
+The Settings marker form checks on-site types only. `Landmark::OFF_SITE_TYPES` lists the types that can sit off site, such as a road label. A marker that was saved outside the boundary earlier stays editable while its position does not change, so a rename or a deactivate is not refused. A move to a new spot outside the boundary is still refused. An off-site type that becomes an on-site type gets the check even when the marker does not move, so a road label cannot turn into an AED off site.
+
 **Known limit:** when no `lease` area is loaded, the boundary check passes, so a new install can log work before the map import. The demo dataset loads `zone` areas only, so the check does not apply to it.
 
 ### 8.3 F-03 — fixed, severity reassessed as Medium

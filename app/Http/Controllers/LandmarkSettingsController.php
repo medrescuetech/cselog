@@ -69,7 +69,7 @@ class LandmarkSettingsController extends Controller
             'category' => 'nullable|string|max:60',
             'marker_type' => ['required', Rule::in(array_keys(Landmark::MARKER_TYPES))],
             'colour' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'easting' => [...Mga50::eastingRules(), new OnSite()],
+            'easting' => [...Mga50::eastingRules(), ...$this->siteRules($request, $landmark)],
             'northing' => Mga50::northing(),
             'active' => 'required|boolean',
             'label_visible' => 'required|boolean',
@@ -79,6 +79,38 @@ class LandmarkSettingsController extends Controller
         $data['rotation_deg'] = (int) ($data['rotation_deg'] ?? 0);
 
         return $data;
+    }
+
+    /**
+     * The boundary rule, or no rule at all. Road labels and other off-site types
+     * skip it. A marker that a person saved outside the boundary earlier stays
+     * editable while its position does not change, so a rename or a deactivate
+     * is not refused.
+     *
+     * An off-site marker that becomes an on-site type gets the check even when
+     * it does not move, so a road label cannot turn into an AED off site.
+     *
+     * @return list<OnSite>
+     */
+    private function siteRules(Request $request, ?Landmark $landmark): array
+    {
+        if (in_array($request->input('marker_type'), Landmark::OFF_SITE_TYPES, true)) {
+            return [];
+        }
+
+        if ($landmark
+            && ! $this->moved($request, $landmark)
+            && ! in_array($landmark->marker_type, Landmark::OFF_SITE_TYPES, true)) {
+            return [];
+        }
+
+        return [new OnSite()];
+    }
+
+    private function moved(Request $request, Landmark $landmark): bool
+    {
+        return (float) $request->input('easting') !== (float) $landmark->easting
+            || (float) $request->input('northing') !== (float) $landmark->northing;
     }
 
     private function validatedSector(Request $request, ?MapSector $mapSector = null): array

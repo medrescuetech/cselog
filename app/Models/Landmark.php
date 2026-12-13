@@ -39,6 +39,10 @@ class Landmark extends Model
         'risk' => 'Risk / hazard',
     ];
 
+    /** Marker types that can sit outside the site boundary, such as a road label.
+     * The Settings marker form skips the boundary check for these types. */
+    public const OFF_SITE_TYPES = ['road_label'];
+
     protected $guarded = [];
 
     protected $casts = [

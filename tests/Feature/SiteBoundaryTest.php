@@ -129,6 +129,66 @@ class SiteBoundaryTest extends TestCase
         $this->assertSame(1, Landmark::count());
     }
 
+    public function test_road_label_may_sit_outside_the_site_boundary(): void
+    {
+        $this->lease();
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post('/settings/landmarks', [
+            'name' => 'Site access road', 'marker_type' => 'road_label', 'colour' => '#64748b',
+            'easting' => 400000, 'northing' => 7700000, 'active' => 1, 'label_visible' => 1,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Landmark::count());
+    }
+
+    public function test_marker_saved_outside_the_boundary_stays_editable(): void
+    {
+        $this->lease();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $marker = Landmark::create([
+            'name' => 'Old AED', 'marker_type' => 'aed', 'colour' => '#dc2626',
+            'easting' => 400000, 'northing' => 7700000, 'active' => true, 'label_visible' => true,
+        ]);
+        $payload = [
+            'name' => 'Old AED', 'marker_type' => 'aed', 'colour' => '#dc2626',
+            'easting' => 400000, 'northing' => 7700000, 'active' => 1, 'label_visible' => 1,
+        ];
+
+        $this->actingAs($admin)->patch("/settings/landmarks/{$marker->id}", ['name' => 'Renamed AED', 'active' => 0] + $payload)
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Renamed AED', $marker->fresh()->name);
+
+        $this->actingAs($admin)->patch("/settings/landmarks/{$marker->id}", ['easting' => 410000] + $payload)
+            ->assertSessionHasErrors('easting');
+    }
+
+    public function test_changing_an_off_site_marker_to_an_on_site_type_checks_the_boundary(): void
+    {
+        $this->lease();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $label = Landmark::create([
+            'name' => 'Site access road', 'marker_type' => 'road_label', 'colour' => '#64748b',
+            'easting' => 400000, 'northing' => 7700000, 'active' => true, 'label_visible' => true,
+        ]);
+        $payload = [
+            'name' => 'Site access road', 'colour' => '#dc2626',
+            'easting' => 400000, 'northing' => 7700000, 'active' => 1, 'label_visible' => 1,
+        ];
+
+        $this->actingAs($admin)->patch("/settings/landmarks/{$label->id}", ['marker_type' => 'aed'] + $payload)
+            ->assertSessionHasErrors('easting');
+        $this->assertSame('road_label', $label->fresh()->marker_type);
+
+        $outsideAed = Landmark::create([
+            'name' => 'Old AED', 'marker_type' => 'aed', 'colour' => '#dc2626',
+            'easting' => 400000, 'northing' => 7700000, 'active' => true, 'label_visible' => true,
+        ]);
+        $this->actingAs($admin)->patch("/settings/landmarks/{$outsideAed->id}", ['marker_type' => 'first_aid', 'name' => 'Old AED'] + $payload)
+            ->assertSessionHasNoErrors();
+        $this->assertSame('first_aid', $outsideAed->fresh()->marker_type);
+    }
+
     public function test_csv_import_flags_a_row_outside_the_site_boundary(): void
     {
         Storage::fake('local');
