@@ -1,5 +1,8 @@
 # NOTES — running notes and rationale
 
+**Latest status handover:** `docs/continuations/HWRT_STATUS_HANDOVER_2026-12-13_1543_AWST.md`
+(three-tier roles, test server, open map-overlay item).
+
 ## Interpretation of the brief
 
 The brief describes a **control-room log with a spatial view**, not a permit-to-work system.
