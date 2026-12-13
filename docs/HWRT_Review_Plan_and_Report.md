@@ -192,7 +192,7 @@ Foreign keys are enforced by default (`config/database.php:40`, `DB_FOREIGN_KEYS
 
 **Related side effect — fixed 2026-12-13:** `sitemap:import` deletes the `road` and `road_design` areas (`ImportSitemap.php:115`) and re-creates them with new IDs. The null rule then cleared `locations.area_id`, and nothing put it back. The command now calls `relinkLocations()` in the same transaction, after the areas are written. It reads the active areas once, then walks the locations in batches of 500 and sets `area_id` to the smallest area that holds the point, which is the same rule as `Area::containing()`. Entries keep the area they were logged in.
 
-`tests/Feature/SitemapImportTest.php` has two tests: a road refresh moves the location link to the new area ID, and a point outside every area gets a null link. Both run the real command on a temporary sitemap folder.
+`tests/Feature/SitemapImportTest.php` has three tests, and all run the real command on a temporary sitemap folder: a road refresh moves the location link to the new area ID; a point outside every area gets a null link; and the run sends the same number of queries to `areas` with 1 saved location as with 521. With a query per location that last test reads 524 instead of 4, so it fails.
 
 ### 8.5 How the checks were run
 

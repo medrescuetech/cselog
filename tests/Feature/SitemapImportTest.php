@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Area;
 use App\Models\Location;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -55,6 +56,34 @@ class SitemapImportTest extends TestCase
         $this->assertSame($newRoad->id, $location->fresh()->area_id);
     }
 
+    public function test_relink_queries_the_areas_table_once_with_more_than_500_locations(): void
+    {
+        $site = $this->polygon(476000, 7718000, 1000);
+        $this->write('project-development-envelope.geojson', [$this->feature($site, ['Name' => 'Site C'])]);
+        $this->write('lease-boundaries.geojson', [$this->feature($site, ['Lease' => 'Site C'])]);
+        $this->write('project-boundaries-infrastructure.geojson', []);
+
+        Location::create([
+            'name' => 'Gate 1', 'easting' => 476500, 'northing' => 7718500, 'status' => 'active', 'verified' => true,
+        ]);
+        $withOne = $this->countAreaQueries();
+
+        $rows = [];
+        for ($i = 1; $i <= 520; $i++) {
+            $rows[] = [
+                'name' => "Tank {$i}",
+                'easting' => 476100 + ($i % 80) * 10,
+                'northing' => 7718100 + intdiv($i, 80) * 10,
+                'status' => 'active', 'verified' => true,
+            ];
+        }
+        Location::insert($rows);
+        $withMany = $this->countAreaQueries();
+
+        $this->assertSame($withOne, $withMany, 'The relink ran one areas query per location.');
+        $this->assertSame(521, Location::whereNotNull('area_id')->count(), 'The relink did not link every location.');
+    }
+
     public function test_import_clears_the_area_link_when_the_point_leaves_every_area(): void
     {
         $site = $this->polygon(476000, 7718000, 1000);
@@ -73,6 +102,20 @@ class SitemapImportTest extends TestCase
         $this->artisan('sitemap:import', ['--path' => $this->dir])->assertSuccessful();
 
         $this->assertNull($location->fresh()->area_id);
+    }
+
+    /** Run the import, then return how many queries it sent to the areas table. */
+    private function countAreaQueries(): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->artisan('sitemap:import', ['--path' => $this->dir])->assertSuccessful();
+        $count = collect(DB::getQueryLog())
+            ->filter(fn ($entry) => preg_match('/from ["`]?areas["`]?\b/i', $entry['query']) === 1)
+            ->count();
+        DB::disableQueryLog();
+
+        return $count;
     }
 
     private function polygon(float $e, float $n, float $size): array
